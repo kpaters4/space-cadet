@@ -10,10 +10,15 @@ D3 Mon Nov 16 · D4 Mon Nov 23 · D5 Mon Nov 30 · D6 report Wed Dec 2 · demo D
 
 ## Decisions
 
-### Open
+### Open (proposed 2026-11-30 — need a team decision; none of these is agreed yet)
 
-Nothing at the moment. Decisions 13–17 below keep what the team already built, and
-the report has to state their limits (see "Known gaps" further down).
+| # | Question | Proposal | Owner / decide by |
+|---|---|---|---|
+| 18 | Which models drive the game? | Scan card = `logistic` (the weaker tested model); the AI opponent and the one hint per round = `hist_gb` (the D3/D4 winner). Both fitted on the **train split only**, so neither has seen the game's objects (the saved D4 artifact is refit on train + valid and must not be used for game numbers). | Modeler, Mon Dec 1 |
+| 19 | Physics baseline as the in-game scanner? | No. On the game's pool of 425 real 2022 objects it was right 59% of the time; 61% of them fell, so always guessing "falls" is as good. Report it as a finding (it under-calls falls because decay speeds up), do not use it as a hint. | Modeler, Mon Dec 1 |
+| 20 | Game architecture | The game stays a standalone page (`game/current/world.html`, branch `game`) and the website's Play page embeds it (iframe), instead of the in-site 3D game described in Phase 7. The site copy must be refreshed from the `game` branch before D5. | Frontend, today |
+| 21 | Publishing the game's data sample | The repo is public and the game embeds a small sample of real objects (orbit values and outcomes, 152 objects) derived from Space-Track data, which has no-redistribution terms (the reason `data/raw` and `data/processed` are gitignored). Decide before the `game` branch or the site is pushed: publish as is, publish without the sample (the game would need another source of rounds), or keep it out of the public repo. | Whole team, today |
+| 22 | Evidence for "human vs model" | Each game round writes an anonymous record (the player's calls, the AI's calls, what really happened, hints used, time); report counts, and say plainly that rounds are built to include cases the winner finds hard, so the AI is right on fewer of 10 in a round (6 to 8 typical) than its 89.6% on the pool. Not built yet. | Frontend + modeler, Wed Dec 2 |
 
 ### Made (2026-11-17)
 
@@ -44,39 +49,40 @@ the report has to state their limits (see "Known gaps" further down).
 
 ---
 
-## Where we are (2026-11-17)
+## Where we are (2026-11-30)
 
-**On `main`:** the junk-only snapshot build (PR #8, Decisions 3–6 and 8) and the
-train/validation and test notebooks (PR #10, with readable result tables from PR #11,
-in `src/Models/`).
+**On `main`:** the junk-only snapshot build (PR #8, Decisions 3–6 and 8); the D3 evaluation and its results (PR #7, merged Nov 23: `src/Models/evaluate.py`, `docs/results/`); `compare_panels.py` (#12) and the split-rule note (#13); the readable-tables notebooks (#10, #11); and **D4** (PR #16, merged Nov 23): `OrbitFeatureBuilder`, the serving pipeline, the FastAPI app (`/health`, `/pipeline-info`, `/predict`), the Modal app and the local-vs-deployed check.
 
-**Open:**
+**Open or not yet on `main`:**
 
-| PR | What | State |
-|---|---|---|
-| #7 | Phase 4 evaluation (`src/Models/evaluate.py`, results in `docs/results/`) | Changes requested: the object sampler must use the same eligibility filter as `fetch_gp_history.eligible_ids()`. |
-| #12 | `src/compare_panels.py`: diff two panel builds (counts only, no data rows) | Open, waiting on a review (`main` requires one). |
-| #13 | Object-to-split rule aligned with the D3 panel (Decision 13: keep the rule as is) | Draft, waiting on a review (`main` requires one). |
-| (none) | Branch `codex/plan-backblaze-panel-builder`: the Backblaze loader and builder | No PR yet. Built on pre-#8 `main`, conflicts in `build_dataset.py`, needs a rebase. |
+| What | State |
+|---|---|
+| #14 (this plan and README update) | Mergeable; waiting on a review (`main` requires one). |
+| #15 Backblaze panel builder (Jonathan) | Now conflicts with `main` (it moved); needs a rebase or a conflict fix. |
+| `final-site` (Hayden): the Next.js site, API client, predict panel, results section and a game embed | No PR. Conflicts with `main` in `.gitignore`, `src/features/transformers.py`, `tests/test_api.py` and `uv.lock`. Its embedded copy of the game is from Nov 23 and lacks everything since (launch, live triage, the project's models, boss). |
+| `game` (Abrar): the current game, its source, the model scripts and every earlier version | Prepared locally, **not pushed**: see Decision 21. |
+
+**What the D3/D4 numbers say (validation 2022, models fitted on train only; 95% object-bootstrap intervals are in the results files):**
+
+| Model | PR-AUC |
+|---|---|
+| `hist_gb` (HistGradientBoosting), D3, 20 clues | 0.956 [0.942, 0.967] |
+| `hist_gb`, D4 serving fit, 9 API fields | 0.961 [0.947, 0.972] |
+| `hist_gb`, D4 reference on all 20 columns | 0.947 [0.926, 0.964] |
+| `logistic`, D3 / D4 | 0.900 / 0.876 |
+| `physics_decay` baseline, D3 / D4 | 0.521 / 0.431 |
+| `base_rate` | 0.299 / 0.308 |
+
+D4 picked the serving candidate by best validation PR-AUC (a rule fixed in advance): `hist_gb`, refit on train + valid for the saved artifact. For days-left, `hist_gb` also won (typical error about 377 days versus about 1,119 for always guessing the average).
 
 **Known gaps — read before trusting a number:**
-1. **The D3 panel is not reproducible from `main` yet.** The panel the notebooks and
-   the Phase 4 results ran on came from a Backblaze-based builder that is not on
-   `main`. Checked on a local-data run: swapping that builder's split rule into
-   `main`'s build reproduces it (all 3,288 rows, labels and splits equal). The one
-   remaining difference: it drops 156 of 44,029 junk objects (0.35%) whose only
-   decay record is a *Prediction* message, treating them as decayed. Decision 7
-   says predictions must not mark an object decayed, so `main` keeps them.
-2. **The test split has already been scored** by an earlier notebook version. Treat
-   it as a development holdout; a genuinely blind final check needs an explicit
-   team decision.
-3. **The Sun question is not settled.** Validation (2022) sits in one solar-activity
-   tercile. The time-ordered cross-validation inside training (PR #7) is mixed:
-   gradient boosting +0.019 PR-AUC with the Sun, logistic −0.013. Read that as "no
-   clear effect yet", not "the Sun does not matter".
-4. **Folder name.** Code and notebooks live in `src/Models/` (capital M). Keep it:
-   macOS and Windows treat `Models` and `models` as one folder, so do not add a
-   lowercase `src/models/`.
+1. **The D3 panel is not reproducible from `main` yet.** The panel the notebooks and the Phase 4 results ran on came from a Backblaze-based builder that is not on `main` (PR #15 is that builder). Checked on a local-data run: swapping that builder's split rule into `main`'s build reproduces it (all 3,288 rows, labels and splits equal). The one remaining difference: it drops 156 of 44,029 junk objects (0.35%) whose only decay record is a *Prediction* message, treating them as decayed. Decision 7 says predictions must not mark an object decayed, so `main` keeps them.
+2. **The test split has already been scored** by an earlier notebook version (Decision 15). Report it as a development holdout, not an untouched final test. The scripts for the game and the D4 comparison never read it.
+3. **The Sun question is not settled.** Validation (2022) sits in one solar-activity tercile. On validation the Sun adds almost nothing for yes/no (PR-AUC 0.956 to 0.958) and makes `hist_gb` worse for days-left; in the time-ordered cross-validation inside training it helped `hist_gb` and not `logistic`. Read that as "no clear effect yet", not "the Sun does not matter".
+4. **Solar-period shift.** The share of rows that reentered within a year is 5.2% in train (2015–2020), 29.9% in valid (2022) and 20.9% in test (2024+). Raw probabilities from a model fitted on train therefore run low on later years, so use ranking metrics and recalibration, and say so (this is one of the bias risks Phase 8 asks for).
+5. **The local `gp_history.csv` covers only 1,933 of the panel's 4,322 objects**, so about 88% of 2022 snapshots have no orbit reading from 30 days earlier. Models treat that the way the team's pipeline does (imputation, as in its own validation); a fuller file would be better.
+6. **Game numbers are not evaluation numbers.** The game's rounds draw real 2022 validation objects and are built to include cases the winner is unsure about. The live API serves the artifact refit on train + valid, so its answers on those objects are in-sample. Use the saved train-only scores, and the validation results above, for anything in the report.
+7. **Folder name.** Code and notebooks live in `src/Models/` (capital M). Keep it: macOS and Windows treat `Models` and `models` as one folder, so do not add a lowercase `src/models/`.
 
 ---
 
@@ -188,6 +194,8 @@ Prompt
   ago, BSTAR, inclination, object type, size class, F10.7 81-day mean, Ap 30-day mean.
 - Output: probability (and/or days), baseline prediction, out-of-range flag.
 
+**Status (2026-11-30): built and merged in PR #16.** Contents: `src/features/transformers.py` (`OrbitFeatureBuilder`), `src/Models/fit_serving_pipeline.py` (candidates compared on valid only, rule fixed in advance, winner refit on train + valid), `api/main.py` (`/health`, `/pipeline-info`, `/predict`), `modal_app.py`, `scripts/compare_local_deployed.py` with 10 fixed inputs, `docs/results/d4/serving_model_comparison.csv`, and tests. Not checked in this update: the live Modal URL, and the local-vs-deployed comparison output.
+
 Prompt
 > Implement Phase 5. Fit the selected pipeline on train+valid, save with joblib plus
 > HW4-style metadata, build `api/main.py` with /health, /pipeline-info, /predict
@@ -205,6 +213,8 @@ Prompt
 - Never used for model selection or final testing; simulated results always labelled.
 - Report where simulator and model disagree at extreme settings.
 
+**Status (2026-11-30): not started on `main`** (no `sim/` folder). The game does not use a simulator: the outcome of each game object is its real 2022 outcome, and when an object burns up in a round is scripted (45 to 115 seconds in), not simulated. If the report mentions what-if settings, label them as game settings, not simulation.
+
 ---
 
 ## Phase 7 — D5: game + tests (due Mon Nov 30)
@@ -221,17 +231,27 @@ Prompt
 - Postman: health, pipeline-info, valid predict, invalid predict (422) against the
   deployed URL, with assertions and screenshots.
 
+**Status (2026-11-30)** (what exists; see Decisions 20-22 for what is proposed):
+- [x] Site skeleton on `final-site` (Hayden): predict panel, results section, API client, game embed. Not on `main`; not yet checked against the deployed API.
+- [x] Game (`game` branch, `game/current/world.html`): launch from anywhere on Earth, live triage of 10 real objects (scan, shoot or leave, one hint per round), an AI opponent, combo, 1 to 3 stars and coins, and a boss fight (made much easier on Nov 30).
+- [x] Scan card = `logistic`; AI + hint = `hist_gb`, both train-only (Decision 18).
+- [x] Optional live API link (`?api=https://...`) with the saved scores as the fallback; friendly offline state on screen.
+- [ ] Knobs for solar activity and object mix: **not built** (ammo is fixed per round; each round mixes objects the winner finds easy and hard).
+- [ ] Leaderboard page and anonymous per-round logging: **not built**; the game keeps only a win/loss record in the player's own browser. Needed for Phase 8.
+- [ ] Refresh the site's embedded copy of the game from the `game` branch, and resolve the `final-site` conflicts with `main`.
+- [ ] Playwright snapshots, Postman collection, reduced-motion check: not verified in this update.
+
 ---
 
 ## Phase 8 — D6: final report + demo (Dec 2; demo Dec 4–10)
 
-- Unlock test once; run frozen model and baselines; record results.
+- Test split: it was already scored by an earlier notebook version (Decision 15), so run the frozen model and baselines on it once more for the record and say that it is a development holdout, not an untouched final test. Do not retune on it.
 - Answer the question: does the model beat the baselines, and how much does space
-  weather add? Include human-vs-model results from player logs, with counts.
+  weather add? Include human-vs-model results from player logs, with counts (needs the logging in Decision 22; say how rounds are built, and that the AI's in-game accuracy differs from its accuracy on all 2022 objects).
 - At least two bias/fallacy risks with checks: tracking bias over time; solar-period
   shift; conditional days-left label; correlation vs causation; small subgroups.
 - Video: people playing, each member explaining their part, same design kit.
-- Disclose AI assistance and contributions (`docs/ai-usage.md`).
+- Disclose AI assistance and contributions (`docs/ai-usage.md`: **not written yet**; the game, the model scripts under `game/model/`, and parts of the plan and results documents were produced with Claude Code).
 
 ---
 
