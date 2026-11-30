@@ -53,8 +53,15 @@ HORIZON_DAYS = 365
 # object as decayed. Real msg_type values seen in the first pull: Historical, Prediction.
 DECAY_ACTUAL_MSG_TYPES = ("historical",)
 
-# gp_history pull size: test small first, then raise (resumable pull).
-GP_MAX_OBJECTS = 500
+# gp_history.csv is a full orbital-element history export and can be tens of
+# GB -- too big to read in one pd.read_csv on a laptop. This sets both: how
+# many objects fetch_gp_history.py pulls per resumable run, and how many
+# eligible objects build_dataset.py's chunked load_gp_history() samples and
+# streams when building the panel (see sample_eligible_object_ids). Test
+# small first, then raise; None reads every object's history (needs a
+# machine that can hold it).
+GP_MAX_OBJECTS: int | None = 500
+GP_CHUNKSIZE = 500_000
 
 # Forward-looking solar means need a forecast at prediction time -- off.
 INCLUDE_FORWARD_SW = False
@@ -76,4 +83,16 @@ VALID_YEARS = (2022, 2022)
 TEST_FROM_YEAR = 2024
 # Each OBJECT is assigned to exactly one split by a seeded hash of its id, then
 # contributes only snapshots inside that split's window (object-disjoint splits).
-SPLIT_FRACTIONS = {"train": 0.60, "valid": 0.20, "test": 0.20}
+#
+# The rule (see build_dataset.assign_object_splits) takes the first byte of
+# SHA-256("<SPLIT_SEED>:<norad_cat_id>") % 100 and cuts it at SPLIT_CUTS:
+#   value < 70 -> train, 70 <= value < 85 -> valid, otherwise test.
+# It is the rule behind the panel the D3 results were computed on, kept
+# bit-for-bit so that panel can be reproduced from this repo.
+# CAUTION: a byte runs 0-255, so values 0-55 occur three times and 56-99 twice
+# (modulo bias). The real shares are 196/256 = 76.6% train, 11.7% valid,
+# 11.7% test -- NOT 70/15/15. Changing this rule changes which objects land in
+# which split, so every result would have to be rerun (tests/test_splits.py
+# fails loudly if the shares move).
+SPLIT_SEED = 20261021
+SPLIT_CUTS = (70, 85)
