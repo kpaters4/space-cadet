@@ -24,8 +24,8 @@ This branch (`game`) holds the current game, its source, the scripts that connec
 - The live API (`?api=https://...`) can override the saved scores, but the deployed model was refit on train + validation, so its answers on the game's objects are in-sample. Use the saved scores for any number in the report.
 - The test split (2024 onward) is never read by any of this.
 
-## Read before pushing this branch anywhere public
+## Data and credits
 
-- The repository is **public**. `current/world_src/pool_game.js` (and so `current/world.html`, and the archived copies of earlier pools and builds) contain a small number of real objects, with their orbit values and outcomes, derived from **Space-Track** data. The project already keeps its raw and processed data out of git because of Space-Track's no-redistribution terms. Decide as a team whether this derived sample may be published before this branch is pushed.
+- The repository is public. `current/world_src/pool_game.js` (and so `current/world.html` and the archived copies) contain a small sample of real objects, with their orbit values and outcomes, derived from **Space-Track** data. The team lead decided on 2026-11-30 that a small sample may be published for educational use, with Space-Track credited on the page (done: "The data" card). This has **not been checked against Space-Track's user agreement text and the rest of the team has not yet confirmed**; if the team or Space-Track objects, remove the sample (`pool_game.js`, `world.html`, the archive folders) and rebuild. Raw and processed project data stay out of git.
 - Audio: NASA recordings (public domain), CC0 space music, and one CC-BY track (credit required); the credits are in `current/world_src/bake_audio.py` and on the page. The sound source files (`music/`) are not in this branch; `audio_game.js` is the baked package.
 - Map data: OpenStreetMap contributors (ODbL), fetched when a place is picked; the credit is on the page.
