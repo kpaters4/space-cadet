@@ -70,6 +70,7 @@ Refit on train and scored on 2022; every value matched `junk_only_run/results_va
 - **Viewed once during development**: see the note at the top.
 - **Solar-period shift**: only 5.2% of training rows reentered within a year, against 20.9% here, and 2024 onward is a high-solar-activity period.
 - **Prediction, not cause**: a feature helping the model does not show that it causes reentry.
+- **Recall at 10% false alarms**: the threshold is chosen on train, and it ties for the two baselines, so the training-rate baseline flags every object (recall 1.0, 100% false alarms) and the physics baseline flags all of its fallback rows. On test, the gradient boosting threshold gives a 26% false-alarm rate (`far_realised` in `test_results.csv`). PR-AUC, Brier, and ROC-AUC don't use the threshold and are unaffected.
 - Aggregates only: no object ids or per-row predictions are saved.
 
 _Caveat wording edited after the run; no numbers changed._
