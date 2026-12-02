@@ -80,7 +80,7 @@ export default function ModelResults() {
           <li>Time-ordered cross-validation inside training (five folds): {signed(SUN.cvBoosting)} for gradient boosting, {signed(SUN.cvLogistic)} for logistic regression.</li>
         </ul>
         <p>
-          Every 2022 snapshot falls in a period of high solar activity, so validation alone cannot test space weather.
+          2022 is one year from one solar period, so on its own it is a weak test of space weather.
           The cross-validation spans a real range of solar activity, so it is the main check.
         </p>
         <p className="text-xs opacity-80">

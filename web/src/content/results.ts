@@ -35,13 +35,13 @@ export const VALIDATION = {
   positiveRate: 0.299, // V: valid_positive_rate 0.29895; RESULTS.md "positive rate 0.299"
   table: [
     // V: hist_gb, with_sun_trailing
-    { model: "Gradient boosting, with Sun", kind: "model", prAuc: 0.958, prAucCi: [0.9432, 0.9689], brier: 0.08838, rocAuc: 0.9781, recallAtFar10: 0.9453 },
+    { model: "Gradient boosting, with space weather", kind: "model", prAuc: 0.958, prAucCi: [0.9432, 0.9689], brier: 0.08838, rocAuc: 0.9781, recallAtFar10: 0.9453 },
     // V: hist_gb, baseline_no_sun
-    { model: "Gradient boosting, no Sun", kind: "model", prAuc: 0.9562, prAucCi: [0.9417, 0.967], brier: 0.07706, rocAuc: 0.9775, recallAtFar10: 0.9656 },
+    { model: "Gradient boosting, no space weather", kind: "model", prAuc: 0.9562, prAucCi: [0.9417, 0.967], brier: 0.07706, rocAuc: 0.9775, recallAtFar10: 0.9656 },
     // V: logistic, baseline_no_sun
-    { model: "Logistic regression, no Sun", kind: "model", prAuc: 0.8998, prAucCi: [0.8692, 0.9254], brier: 0.1102, rocAuc: 0.9474, recallAtFar10: 0.8589 },
+    { model: "Logistic regression, no space weather", kind: "model", prAuc: 0.8998, prAucCi: [0.8692, 0.9254], brier: 0.1102, rocAuc: 0.9474, recallAtFar10: 0.8589 },
     // V: logistic, with_sun_trailing
-    { model: "Logistic regression, with Sun", kind: "model", prAuc: 0.8986, prAucCi: [0.8686, 0.9234], brier: 0.09929, rocAuc: 0.9469, recallAtFar10: 0.9142 },
+    { model: "Logistic regression, with space weather", kind: "model", prAuc: 0.8986, prAucCi: [0.8686, 0.9234], brier: 0.09929, rocAuc: 0.9469, recallAtFar10: 0.9142 },
     // V: physics_decay (same with and without Sun)
     { model: "Physics baseline (perigee descent)", kind: "baseline", prAuc: 0.5212, prAucCi: [0.4753, 0.569], brier: 0.2347, rocAuc: 0.6479, recallAtFar10: 0.4632 },
     // V: base_rate (same with and without Sun). It flags every object, so recall is 1 with far_realised 1.

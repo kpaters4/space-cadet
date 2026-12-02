@@ -43,14 +43,14 @@ export default function Data() {
             <ul className="list-disc space-y-2 pl-5">
               <li>One junk object on the 1st of a month, kept if its perigee was at most 600 km and its orbit reading at most 30 days old.</li>
               <li>Junk only: debris, rocket bodies and unknown objects. Active satellites steer, so their reentry is a decision, not physics.</li>
-              <li>Every row has a full year of follow-up, so the label is known for objects that never fell too.</li>
+              <li>Every row has a full year of follow-up, so the label is known for objects that never reentered too.</li>
             </ul>
           </div>
           <div className="panel space-y-3 callout">
             <h3 className="text-xl font-semibold text-amber">The leak we fixed</h3>
             <p>
-              The catalogue&apos;s orbit columns are the last values on file. For an object that already fell, they
-              show the fall itself. Each row uses the orbit as it was on that date instead, from the orbit history.
+              The catalogue&apos;s orbit columns are the last values on file. For an object that already reentered, they
+              show its final, decaying orbit, which gives away the answer. Each row uses the orbit as it was on that date instead, from the orbit history.
             </p>
           </div>
         </div>

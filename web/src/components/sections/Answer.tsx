@@ -55,7 +55,7 @@ export default function Answer() {
             <summary>Show all test metrics</summary>
             <MetricsTable
               rows={FINAL_TEST.table}
-              caption="Test, 2024 onward. Fit on 2015–2020 only; PR-AUC with a 95% interval from 1,000 object resamples."
+              caption="Test, 2024 onward. Fit on 2015–2020 only; PR-AUC with a 95% interval from 1,000 object resamples. The base rate flags every object, so its recall is 1 with 100% false alarms."
             />
           </details>
           <p className="text-sm opacity-80">

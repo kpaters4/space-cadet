@@ -1,7 +1,16 @@
 import { API_URL } from "@/lib/api";
 
 // Footer: team, AI disclosure, credits and links.
-// TODO(team): names and roles exactly as the team provides them (step c). Nothing is guessed here.
+// Names and roles as provided by the team (2026-12-02).
+const TEAM = [
+  ["Kaylee", "Team lead"],
+  ["Nisna", "EDA"],
+  ["Jonathan", "Classification model"],
+  ["AK", "Game making and team management"],
+  ["Leilanni", "Regression model"],
+  ["Hayden", "Website and API"],
+];
+
 export default function Team() {
   return (
     <footer id="team" className="chapter chapter-team">
@@ -9,11 +18,18 @@ export default function Team() {
         <div className="panel space-y-3">
           <p className="eyebrow">DTSC 3602 · Team 8</p>
           <h2>The team</h2>
-          <p className="text-sm opacity-80">Names and roles are added in the next step.</p>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-lg">
+            {TEAM.map(([name, role]) => (
+              <div key={name} className="contents">
+                <dt className="font-semibold">{name}</dt>
+                <dd>{role}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
         <div className="panel space-y-3 text-sm">
           <h3 className="text-lg font-semibold text-amber">Credits and disclosure</h3>
-          <p>AI assistance (Claude Code) was used within the course policy. The final report lists each member&apos;s contribution.</p>
+          <p>AI assistance (Claude Code and Codex) was used within the course policy. The final report lists each member&apos;s contribution.</p>
           <p>
             Orbit, catalogue and reentry data: Space-Track.org. The game includes a small sample of 152 real objects
             derived from Space-Track data, published for educational use only. Space weather: CelesTrak. Map data in
