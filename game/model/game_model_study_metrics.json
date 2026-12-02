@@ -1,0 +1,24 @@
+{
+ "features": [
+  "perigee_km",
+  "apogee_km",
+  "apogee_minus_perigee_km",
+  "size_0_small_2_large",
+  "is_debris",
+  "is_rocket_body",
+  "is_unknown",
+  "sinking_km_per_day",
+  "age_years",
+  "bstar",
+  "inclination_deg",
+  "f107_81d_mean",
+  "ap_27d_mean"
+ ],
+ "heldout_rows": 2484,
+ "pr_auc": 0.9444665816974984,
+ "roc_auc": 0.9634310169170616,
+ "brier": 0.06277019053566761,
+ "accuracy_at_50": 0.9146537842190016,
+ "recall_at_50": 0.809462915601023,
+ "false_alarm_at_50": 0.03701527614571093
+}

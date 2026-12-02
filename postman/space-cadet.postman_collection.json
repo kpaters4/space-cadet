@@ -1,0 +1,159 @@
+{
+  "info": {
+    "name": "Space Cadet reentry API",
+    "description": "D5 checks for the deployed Modal API (api/main.py). baseUrl is the live Modal URL (no trailing slash). Run Health first: a cold container can take up to a minute to wake.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "https://hmorris19--space-cadet-api-fastapi-app.us-east.modal.run" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": { "method": "GET", "url": "{{baseUrl}}/health" },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('status is 200', () => pm.response.to.have.status(200));",
+          "const body = pm.response.json();",
+          "pm.test('service is ok', () => pm.expect(body.status).to.eql('ok'));",
+          "pm.test('model is loaded', () => pm.expect(body.model_loaded).to.eql(true));"
+        ]}
+      }]
+    },
+    {
+      "name": "Pipeline info",
+      "request": { "method": "GET", "url": "{{baseUrl}}/pipeline-info" },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('status is 200', () => pm.response.to.have.status(200));",
+          "const body = pm.response.json();",
+          "pm.test('model is hist_gb', () => pm.expect(body.model).to.eql('hist_gb'));",
+          "pm.test('horizon is 365 days', () => pm.expect(body.horizon_days).to.eql(365));",
+          "pm.test('reports a pipeline version', () => pm.expect(body.pipeline_version).to.be.a('string').and.not.empty);",
+          "pm.test('has training data info', () => { pm.expect(body.training_data).to.be.an('object'); pm.expect(body.training_data.train_rows).to.be.above(0); });",
+          "pm.test('lists the 10 raw input fields', () => { pm.expect(body.raw_input_fields).to.have.lengthOf(10); pm.expect(body.raw_input_fields).to.include('perigee_km'); });"
+        ]}
+      }]
+    },
+    {
+      "name": "Predict - valid request",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/predict",
+        "body": { "mode": "raw", "raw": "{\n  \"perigee_km\": 410,\n  \"apogee_km\": 430,\n  \"perigee_km_30d_ago\": 425,\n  \"apogee_km_30d_ago\": 445,\n  \"bstar\": 0.0002,\n  \"inclination_deg\": 70,\n  \"object_type\": \"DEBRIS\",\n  \"rcs_size\": \"SMALL\",\n  \"f107_adj_mean_81d\": 150,\n  \"ap_mean_30d\": 10\n}" }
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "// Body is fixed input 01_typical_slow_fall from scripts/fixed_inputs.json.",
+          "pm.test('status is 200', () => pm.response.to.have.status(200));",
+          "const body = pm.response.json();",
+          "pm.test('probability is between 0 and 1', () => pm.expect(body.probability_reenters_within_365d).to.be.within(0, 1));",
+          "pm.test('horizon is 365 days', () => pm.expect(body.horizon_days).to.eql(365));",
+          "pm.test('base rate is between 0 and 1', () => pm.expect(body.baseline.base_rate).to.be.within(0, 1));",
+          "pm.test('physics baseline status is valid', () => pm.expect(body.baseline.physics.status).to.be.oneOf(['falling', 'not_falling', 'unknown']));",
+          "pm.test('physics baseline: falling, (410-120)/(15/30) = 580 days to 120 km', () => { pm.expect(body.baseline.physics.status).to.eql('falling'); pm.expect(body.baseline.physics.days_to_reentry).to.be.closeTo(580, 0.5); });",
+          "pm.test('out-of-range fields is a list', () => pm.expect(body.out_of_range_fields).to.be.an('array'));",
+          "pm.test('nothing was imputed', () => pm.expect(body.imputed_fields).to.eql([]));",
+          "pm.test('reports a pipeline version', () => pm.expect(body.model.pipeline_version).to.be.a('string').and.not.empty);",
+          "pm.test('answers in under 60 s', () => pm.expect(pm.response.responseTime).to.be.below(60000));"
+        ]}
+      }]
+    },
+    {
+      "name": "Predict - required fields only",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/predict",
+        "body": { "mode": "raw", "raw": "{\n  \"perigee_km\": 400,\n  \"apogee_km\": 420,\n  \"inclination_deg\": 75,\n  \"object_type\": \"DEBRIS\"\n}" }
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "// Body is fixed input 06_required_fields_only from scripts/fixed_inputs.json.",
+          "pm.test('status is 200', () => pm.response.to.have.status(200));",
+          "const body = pm.response.json();",
+          "pm.test('probability is between 0 and 1', () => pm.expect(body.probability_reenters_within_365d).to.be.within(0, 1));",
+          "pm.test('missing optional fields are reported as imputed', () => pm.expect(body.imputed_fields).to.include.members(['perigee_km_30d_ago', 'bstar', 'rcs_size']));",
+          "pm.test('physics baseline is unknown without 30-day history', () => pm.expect(body.baseline.physics.status).to.eql('unknown'));"
+        ]}
+      }]
+    },
+    {
+      "name": "Predict - perigee above apogee (422)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/predict",
+        "body": { "mode": "raw", "raw": "{\n  \"perigee_km\": 500,\n  \"apogee_km\": 400,\n  \"inclination_deg\": 70,\n  \"object_type\": \"DEBRIS\"\n}" }
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('status is 422', () => pm.response.to.have.status(422));",
+          "const body = pm.response.json();",
+          "pm.test('detail is a list of errors', () => pm.expect(body.detail).to.be.an('array').that.is.not.empty);",
+          "pm.test('explains apogee must be at least perigee', () => pm.expect(JSON.stringify(body.detail)).to.include('apogee_km must be >= perigee_km'));"
+        ]}
+      }]
+    },
+    {
+      "name": "Predict - bad enum (422)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/predict",
+        "body": { "mode": "raw", "raw": "{\n  \"perigee_km\": 400,\n  \"apogee_km\": 420,\n  \"inclination_deg\": 70,\n  \"object_type\": \"SATELLITE\"\n}" }
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('status is 422', () => pm.response.to.have.status(422));",
+          "const body = pm.response.json();",
+          "pm.test('detail is a list of errors', () => pm.expect(body.detail).to.be.an('array').that.is.not.empty);",
+          "pm.test('error points at object_type', () => pm.expect(body.detail[0].loc).to.include('object_type'));"
+        ]}
+      }]
+    },
+    {
+      "name": "Predict - missing required field (422)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/predict",
+        "body": { "mode": "raw", "raw": "{\n  \"apogee_km\": 420,\n  \"inclination_deg\": 70,\n  \"object_type\": \"DEBRIS\"\n}" }
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('status is 422', () => pm.response.to.have.status(422));",
+          "const body = pm.response.json();",
+          "pm.test('detail is a list of errors', () => pm.expect(body.detail).to.be.an('array').that.is.not.empty);",
+          "pm.test('error points at perigee_km', () => pm.expect(body.detail[0].loc).to.include('perigee_km'));"
+        ]}
+      }]
+    },
+    {
+      "name": "Predict - unknown field (422)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/predict",
+        "body": { "mode": "raw", "raw": "{\n  \"perigee_km\": 400,\n  \"apogee_km\": 420,\n  \"inclination_deg\": 70,\n  \"object_type\": \"DEBRIS\",\n  \"age_days\": 2400\n}" }
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "pm.test('status is 422', () => pm.response.to.have.status(422));",
+          "const body = pm.response.json();",
+          "pm.test('detail is a list of errors', () => pm.expect(body.detail).to.be.an('array').that.is.not.empty);",
+          "pm.test('error points at age_days', () => pm.expect(body.detail[0].loc).to.include('age_days'));"
+        ]}
+      }]
+    }
+  ]
+}

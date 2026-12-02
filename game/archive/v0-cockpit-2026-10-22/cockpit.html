@@ -1,0 +1,909 @@
+<title>Space Cadet</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Barlow:wght@400;600&family=Press+Start+2P&display=swap">
+<style>
+  /* Layout: one pixel-art cockpit canvas, a control bar under it, then the debrief report. */
+  :root {
+    --bg: #070b14;
+    --panel: #101a28;
+    --line: #26384d;
+    --fg: #dbe7f5;
+    --dim: #8da2ba;
+    --lamp: #f2a93b;
+    --crt: #46e07a;
+    --alert: #ff5a4d;
+    --ok: #5cd68a;
+    --display: "Press Start 2P", ui-monospace, Menlo, monospace;
+    --label: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+    --body: "Barlow", system-ui, sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  td:first-child { white-space: nowrap; }
+  body {
+    background: var(--bg); color: var(--fg); font: 400 15px/1.5 var(--body);
+    padding-block: 18px 40px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 18px; }
+  h1 { font: 400 15px/1.3 var(--display); color: var(--lamp); margin: 0; letter-spacing: .04em; }
+  .hud { display: flex; flex-wrap: wrap; gap: 4px 20px; font: 600 14px/1.2 var(--label); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+  .hud b { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .stage { position: relative; border: 2px solid var(--line); background: #000; }
+  #cv { width: 100%; aspect-ratio: 480 / 300; display: block; image-rendering: pixelated; cursor: crosshair; touch-action: none; }
+  /* joystick overlay: sits in the dash well, x 170-310 and y 226-300 of the 480x300 cockpit */
+  #stick { position: absolute; left: 35.4167%; top: 75.3333%; width: 29.1667%; aspect-ratio: 280 / 148; touch-action: none; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; }
+  .bar .group { display: flex; flex-wrap: wrap; gap: 10px; }
+  button, select { font: 600 14px/1 var(--label); letter-spacing: .08em; text-transform: uppercase; color: var(--fg);
+    background: var(--panel); border: 1px solid var(--line); padding: 11px 14px; min-height: 42px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--lamp); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  button.primary { background: var(--lamp); color: #1b1305; border-color: var(--lamp); }
+  button.fire { border-color: var(--alert); color: var(--alert); }
+  button:focus-visible, select:focus-visible { outline: 2px solid var(--crt); outline-offset: 2px; }
+  kbd { font: 600 11px var(--label); border: 1px solid currentColor; padding: 0 4px; margin-left: 6px; opacity: .7; }
+  label.knob { display: flex; flex-direction: column; gap: 4px; font: 600 11px/1 var(--label); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+  label.knob select { min-height: 36px; padding: 8px 10px; }
+  .spacer { flex: 1 1 20px; }
+  #status { min-height: 1.5em; color: var(--dim); font-size: 14px; }
+  section.report { background: var(--panel); border: 1px solid var(--line); padding: 16px max(14px, 2vw); display: flex; flex-direction: column; gap: 12px; }
+  section.report h2 { font: 400 11px/1.4 var(--display); color: var(--crt); margin: 0; letter-spacing: .04em; }
+  .stats { display: flex; flex-wrap: wrap; gap: 8px 28px; }
+  .stat { display: flex; flex-direction: column; gap: 2px; }
+  .stat span { font: 600 11px/1 var(--label); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+  .stat b { font: 600 26px/1.1 var(--label); font-variant-numeric: tabular-nums; }
+  .tablewrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 14px; }
+  th { text-align: left; font: 600 11px/1 var(--label); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); }
+  td { padding: 6px 10px 6px 0; border-bottom: 1px solid #16222f; font-variant-numeric: tabular-nums; }
+  .t-up { color: var(--alert); } .t-fell { color: var(--ok); } .t-shot { color: var(--lamp); }
+  .note { font-size: 13px; color: var(--dim); max-width: 70ch; }
+  .rules { color: var(--dim); font-size: 14px; max-width: 72ch; }
+  .bars { display: grid; gap: 6px; }
+  .bars div { display: grid; grid-template-columns: 34px 1fr 90px; align-items: center; gap: 10px; font: 600 13px var(--label); letter-spacing: .08em; }
+  .bars i { display: block; height: 10px; background: #1b2a3b; position: relative; }
+  .bars i s { position: absolute; inset: 0 auto 0 0; background: var(--lamp); }
+  .bars i u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--crt); }
+
+  .tabs { display: flex; gap: 0; }
+  .tabs button { min-height: 34px; padding: 8px 14px; }
+  .tabs button[aria-pressed="true"] { background: var(--lamp); color: #1b1305; border-color: var(--lamp); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font: 600 12px/1 var(--label); letter-spacing: .1em; text-transform: uppercase; padding: 6px 9px; border: 1px solid var(--line); color: var(--dim); }
+  .chip b { color: var(--fg); font-weight: 600; margin-left: 4px; }
+  .summary { color: var(--fg); max-width: 78ch; }
+  .meter { display: inline-block; width: 90px; height: 8px; background: #1b2a3b; vertical-align: middle; margin-right: 8px; position: relative; }
+  .meter s { position: absolute; inset: 0 auto 0 0; background: var(--ok); }
+  .meter.low s { background: var(--alert); }
+  .acts { display: flex; gap: 6px; white-space: nowrap; }
+  .acts button { min-height: 32px; padding: 6px 10px; font-size: 12px; }
+  .acts button.on { background: var(--lamp); color: #1b1305; border-color: var(--lamp); }
+  .acts button.shoot { border-color: var(--alert); color: var(--alert); }
+  .acts button.shoot.on { background: var(--alert); color: #1b0805; }
+  tr.sel td { background: #172436; }
+  tr.rowc { cursor: pointer; }
+  .cases { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  .case { border: 1px solid var(--line); padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .case.cur { border-color: var(--lamp); }
+  .case h3 { margin: 0; font: 600 17px/1.2 var(--label); letter-spacing: .06em; text-transform: uppercase; }
+  .case p { margin: 0; color: var(--dim); font-size: 13px; }
+  .case .st { font: 600 12px/1 var(--label); letter-spacing: .12em; text-transform: uppercase; }
+  .st.cleared { color: var(--ok); } .st.tried { color: var(--lamp); } .st.new { color: var(--dim); }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px; }
+  .banner { font: 600 22px/1.2 var(--label); letter-spacing: .08em; text-transform: uppercase; }
+  .banner.win { color: var(--ok); } .banner.lose { color: var(--lamp); }
+  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>SPACE CADET</h1>
+    <div class="tabs" role="group" aria-label="Game mode">
+      <button id="tCases" type="button" aria-pressed="true">Cases</button>
+      <button id="tCreative" type="button" aria-pressed="false">Creative</button>
+    </div>
+    <div class="hud" aria-live="off">
+      <span>Case <b id="hCase">-</b></span>
+      <span>Shots <b id="hShots">4</b></span>
+      <span>Score <b id="hScore">-</b></span>
+      <span id="hBestWrap">Best <b id="hBest">-</b></span>
+    </div>
+  </header>
+
+  <div class="stage">
+    <canvas id="cv" width="480" height="300" role="img"
+      aria-label="Cockpit view of space debris with your shooter at the bottom. Click a piece to move the shooter under it."></canvas>
+    <canvas id="stick" width="280" height="148" role="img"
+      aria-label="Hand controller. Trigger fires at the locked target, the thumb switch cycles targets, the guarded red button fast-forwards 365 days."></canvas>
+  </div>
+  <div id="status" aria-live="polite"></div>
+
+  <div class="bar">
+    <div class="group">
+      <button id="bFire" class="fire" type="button">Fire at lock<kbd>F</kbd></button>
+      <button id="bGo" class="primary" type="button">Fast-forward 365 days<kbd>G</kbd></button>
+      <button id="bRetry" class="primary" type="button" hidden>Retry this case</button>
+      <button id="bNext" type="button" hidden>Next case</button>
+      <button id="bNew" type="button" hidden>New random case</button>
+    </div>
+  </div>
+
+  <section class="report" id="dash" aria-label="Briefing dashboard"></section>
+  <section class="report" id="report" hidden></section>
+  <section class="report" id="side"></section>
+
+  <p class="rules">
+    Anything still in orbit after 365 days is a lasting hazard. Read the conditions and the model's predictions,
+    then shoot or ignore each object. Your shooter slides under the target and fires. A shot breaks the object into
+    fragments. Fragments fall faster than the parent, but the ones that stay up count as half a hazard each, so a big,
+    high object can leave more behind than you removed. Score: +10 per hazard removed, net of fragments left behind,
+    and -2 per shot spent on something that was coming down anyway.
+    On the hand controller, the trigger fires, the thumb switch cycles targets, and the guarded red button fast-forwards.
+  </p>
+  <p class="note">All debris and decay physics here are simulated. The model is a stand-in for the trained one.</p>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const W = 480, H = 300;
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+  const RM = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const $ = id => document.getElementById(id);
+
+  // ---------- game constants (same rules as the Streamlit prototype) ----------
+  const HORIZON = 365, N_MISSIONS = 5, N_OBJ = 8, FRAG_FACTOR = 0.2, FRAG_WEIGHT = 0.5;
+  const BANDS = [[300, 450], [450, 600], [600, 800]];
+  const MIXES = { low: [0.6, 0.3, 0.1], mixed: [0.35, 0.35, 0.3], high: [0.1, 0.3, 0.6] };
+  const SIZE_FRAGS = { SMALL: 1, MEDIUM: 2, LARGE: 3 };
+  const SIZE_AM = { SMALL: 1.5, MEDIUM: 1.0, LARGE: 0.6 };
+  const SIZE_R = { SMALL: 9, MEDIUM: 13, LARGE: 18 };
+  const TYPES = ['DEBRIS', 'ROCKET BODY', 'UNKNOWN'];
+
+  const PAL = { frame: '#2a3644', hi: '#51657b', lo: '#141c26', lamp: '#f2a93b', crt: '#46e07a', crtDk: '#0b2f1a',
+    crtMd: '#1f8f4e', space: '#070d26', alert: '#ff5a4d', ok: '#5cd68a', amber: '#ffd36b', ink: '#cfe3ff' };
+
+  // ---------- seeded random ----------
+  function rng(seed) {
+    let a = seed >>> 0;
+    const r = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    r.normal = () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+    r.pick = (items, p) => { let x = r(), c = 0; for (let i = 0; i < items.length; i++) { c += p[i]; if (x < c) return items[i]; } return items[items.length - 1]; };
+    return r;
+  }
+
+  // ---------- simulated physics ----------
+  const trueLife = (perigee, am, f107, noise) =>
+    5 * Math.pow(10, (perigee - 250) / 110) / am / Math.pow(10, (f107 - 130) / 150) * noise;
+
+  const SLOTS = [];
+  for (let c = 0; c < 5; c++) for (let rr = 0; rr < 2; rr++) SLOTS.push([116 + c * 62, rr ? 192 : 140]);
+
+  function makeMission(cfg) {
+    const r = rng(cfg.seed), rows = [], slots = SLOTS.slice();
+    for (let i = slots.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [slots[i], slots[j]] = [slots[j], slots[i]]; }
+    for (let i = 0; i < cfg.n; i++) {
+      const band = r.pick([0, 1, 2], MIXES[cfg.mix]), [lo, hi] = BANDS[band];
+      const perigee = lo + r() * (hi - lo);
+      const apogee = perigee - 60 * Math.log(1 - r());
+      const size = r.pick(['SMALL', 'MEDIUM', 'LARGE'], [0.45, 0.35, 0.2]);
+      const am = SIZE_AM[size] * Math.exp(0.2 * r.normal());
+      const life = trueLife(perigee, am, cfg.solar, Math.exp(0.25 * r.normal()));
+      const type = r.pick(TYPES, [0.6, 0.25, 0.15]);
+      rows.push({
+        id: 'M-' + String(i + 1).padStart(2, '0'), type, size,
+        perigee: Math.round(perigee), apogee: Math.round(apogee),
+        drag: am > 1.3 ? 'High' : am > 0.8 ? 'Medium' : 'Low',
+        angle: r() * Math.PI * 2, life, hintNoise: cfg.sigma * r.normal(),
+        sx: slots[i][0] + (r() - .5) * 14, sy: slots[i][1] + (r() - .5) * 10,
+        phase: r() * 6.28, rx: r() * 6.28, ry: r() * 6.28, rz: r() * 6.28,
+        vx: (r() - .5) * 1.2, vy: (r() - .5) * 1.2, vz: (r() - .5) * 1.2,
+        meshSeed: Math.floor(r() * 1e6), state: 'alive', burnAt: Infinity, b0: 0, px: 0, py: 0, pr: 10
+      });
+    }
+    return rows;
+  }
+
+  // The one place the real model plugs in (stand-in peeks at the simulator, with error).
+  function predictReentryProb(o) {
+    const z = (Math.log10(HORIZON) - (Math.log10(o.life) + o.hintNoise)) / 0.25;
+    return 1 / (1 + Math.exp(-z));
+  }
+
+  function resolve(objs, shotIds) {
+    const rows = []; let after = 0, wasted = 0;
+    const baseline = objs.filter(o => o.life > HORIZON).length;
+    for (const o of objs) {
+      const persists = o.life > HORIZON;
+      if (shotIds.includes(o.id)) {
+        const persisting = FRAG_FACTOR * o.life > HORIZON ? SIZE_FRAGS[o.size] : 0;
+        after += persisting * FRAG_WEIGHT;
+        let result;
+        if (!persists) { wasted++; result = 'Wasted shot (it was coming down anyway)'; }
+        else if (persisting === 0) result = 'Clean kill (fragments all fall)';
+        else if (persisting * FRAG_WEIGHT < 1) result = 'Mostly clean: ' + persisting + ' fragment(s) stay up';
+        else result = 'Backfire: ' + persisting + ' fragment(s) stay up';
+        rows.push({ o, status: 'shot', result, persisting });
+      } else {
+        after += persists ? 1 : 0;
+        rows.push({ o, status: persists ? 'up' : 'fell', result: persists ? 'Still up' : 'Fell on its own', persisting: 0 });
+      }
+    }
+    return { rows, baseline, after, wasted, score: 10 * (baseline - after) - 2 * wasted };
+  }
+
+  function bestPossible(objs, shots) {
+    let best = 0; const n = objs.length;
+    for (let mask = 0; mask < (1 << n); mask++) {
+      let k = 0; const ids = [];
+      for (let i = 0; i < n; i++) if (mask & (1 << i)) { k++; ids.push(objs[i].id); }
+      if (k <= shots) best = Math.max(best, resolve(objs, ids).score);
+    }
+    return best;
+  }
+  // What you would score by trusting the model blindly: shoot the likeliest-to-stay-up objects, up to your ammo.
+  function modelPlan(objs, pred, shots) {
+    const ids = objs.filter(o => pred[o.id] < 0.5).sort((a, b) => pred[a.id] - pred[b.id]).slice(0, shots).map(o => o.id);
+    return resolve(objs, ids).score;
+  }
+
+  // ---------- cases ----------
+  const CLEAR_FRAC = 0.75;
+  const CASES = [
+    { id: 'c1', name: 'Training Range', blurb: 'Mixed debris under a normal Sun. Learn what drag does.', seed: 31, solar: 130, mix: 'mixed', ammo: 5, n: 8, sigma: 0.2 },
+    { id: 'c2', name: 'Quiet Sun, High Orbit', blurb: 'A quiet Sun thins the air, so everything stays up longer.', seed: 50, solar: 75, mix: 'high', ammo: 4, n: 8, sigma: 0.3 },
+    { id: 'c3', name: 'Storm Cleanup', blurb: 'A solar storm is dragging low debris down. Do not waste shots.', seed: 20, solar: 250, mix: 'low', ammo: 4, n: 8, sigma: 0.3 },
+    { id: 'c4', name: 'The Crowded Shell', blurb: 'Ten objects, three shots, an active Sun.', seed: 3, solar: 200, mix: 'mixed', ammo: 3, n: 10, sigma: 0.35 },
+    { id: 'c5', name: 'Last Dive', blurb: 'High orbits, thin ammo, and a noisy model.', seed: 25, solar: 130, mix: 'high', ammo: 3, n: 9, sigma: 0.45 }
+  ];
+  const SOLAR_NAME = v => v <= 75 ? 'Quiet' : v <= 130 ? 'Normal' : v <= 200 ? 'Active' : 'Storm';
+  const MIX_NAME = { low: 'Low-orbit heavy', mixed: 'Mixed', high: 'High-orbit heavy' };
+  const PRESETS = { easy: { sigma: 0.15, ammo: 5, n: 6, solar: 130 }, normal: { sigma: 0.3, ammo: 4, n: 8, solar: 130 }, hard: { sigma: 0.6, ammo: 3, n: 10, solar: 200 } };
+
+  let rec = {};
+  try { rec = JSON.parse(localStorage.getItem('spacecadet.cases.v1') || '{}') || {}; } catch (e) { rec = {}; }
+  const saveRec = () => { try { localStorage.setItem('spacecadet.cases.v1', JSON.stringify(rec)); } catch (e) { /* storage unavailable */ } };
+
+  // ---------- state ----------
+  const S = {
+    mode: 'cases', cfg: null, objs: [], frags: [], pred: {}, ignored: {}, shots: 4, maxShots: 4, fired: 0, locked: -1,
+    phase: 'plan', result: null, best: 0, model: 0, day: 0, ffStart: 0, laser: null, flashes: [],
+    queue: [], cur: null, cool: 0, shooter: { x: 240, tx: 240 },
+    caption: '', capT: 0, speaker: 'CONTROL', mouse: { x: 240, y: 170 }
+  };
+  const FF_MS = RM ? 1200 : 4200;
+  // joystick animation state: press timestamps, last thumb-switch direction, hovered control
+  const K = { tilt: 0, trigT: -1e9, goT: -1e9, hatT: -1e9, hatDir: 0, hover: '' };
+
+  function say(who, text) { S.speaker = who; S.caption = text; S.capT = performance.now(); $('status').textContent = who + ': ' + text; }
+
+  function genMission(cfg) {
+    S.cfg = cfg; S.objs = makeMission(cfg);
+    S.pred = Object.fromEntries(S.objs.map(o => [o.id, predictReentryProb(o)]));
+    S.frags = []; S.flashes = []; S.laser = null; S.ignored = {}; S.locked = -1; S.fired = 0; S.day = 0;
+    S.queue = []; S.cur = null; S.shooter.tx = 240;
+    S.maxShots = S.shots = cfg.ammo; S.phase = 'plan'; S.result = null;
+    S.best = bestPossible(S.objs, cfg.ammo); S.model = modelPlan(S.objs, S.pred, cfg.ammo);
+    $('report').hidden = true;
+    say('CONTROL', cfg.name + '. ' + cfg.ammo + ' shots. Read the dashboard, then shoot or ignore.');
+    refresh();
+  }
+
+  const avail = () => S.shots - S.queue.length - (S.cur !== null ? 1 : 0);
+  const busy = () => S.queue.length > 0 || S.cur !== null;
+
+  // ---------- actions ----------
+  function lock(i, quiet) {
+    if (S.phase !== 'plan' || i < 0 || S.objs[i].state !== 'alive') return;
+    S.locked = i; const o = S.objs[i]; S.shooter.tx = o.sx;
+    if (!quiet) say('CONTROL', o.id + ' locked. Model says ' + Math.round(S.pred[o.id] * 100) + '% it is down within a year.');
+    refresh();
+  }
+  function cycle(d) {
+    const a = S.objs.map((o, i) => i).filter(i => S.objs[i].state === 'alive'); if (!a.length || S.phase !== 'plan') return;
+    K.hatDir = d; K.hatT = performance.now();
+    lock(a[(a.indexOf(S.locked) + d + a.length) % a.length]);
+  }
+  function enqueue(i) {
+    const o = S.objs[i]; if (S.phase !== 'plan' || !o || o.state !== 'alive' || o.queued || avail() <= 0) return;
+    o.queued = true; delete S.ignored[o.id]; S.queue.push(i); lock(i, true); refresh();
+  }
+  function fireLocked() { if (S.locked >= 0) enqueue(S.locked); }
+  function toggleIgnore(i) {
+    const o = S.objs[i]; if (S.phase !== 'plan' || !o || o.state !== 'alive' || o.queued) return;
+    if (S.ignored[o.id]) delete S.ignored[o.id]; else S.ignored[o.id] = true; refresh();
+  }
+  function doFire(i) {
+    const o = S.objs[i]; o.state = 'shot'; o.queued = false; S.shots--; S.fired++;
+    S.laser = { x0: S.shooter.x, x: o.sx, y: o.sy, t: performance.now() };
+    K.trigT = performance.now();
+    S.flashes.push({ x: o.sx, y: o.sy, t: performance.now() });
+    const r = rng(o.meshSeed + 7);
+    for (let k = 0; k < SIZE_FRAGS[o.size]; k++) {
+      S.frags.push({ x: o.sx, y: o.sy, vx: (r() - .5) * 26, vy: (r() - .5) * 18, rx: r() * 6, ry: r() * 6, rz: r() * 6,
+        seed: Math.floor(r() * 1e6), life: FRAG_FACTOR * o.life, state: 'alive', burnAt: Infinity, b0: 0, parent: o.id,
+        homeX: o.sx + (r() - .5) * 46, homeY: o.sy + (r() - .5) * 26 });
+    }
+    say('CONTROL', 'Direct hit on ' + o.id + '. ' + SIZE_FRAGS[o.size] + ' fragment(s) in the debris field.');
+    if (S.locked === i) S.locked = -1;
+    refresh();
+  }
+  function pump(t, dt) {
+    const sh = S.shooter; sh.x += (sh.tx - sh.x) * Math.min(1, dt / 110);
+    if (S.cur === null && S.queue.length && t >= S.cool) { S.cur = S.queue.shift(); S.locked = S.cur; sh.tx = S.objs[S.cur].sx; refresh(); }
+    if (S.cur !== null && Math.abs(sh.x - sh.tx) < 2.5) { const i = S.cur; S.cur = null; S.cool = t + 380; doFire(i); }
+  }
+  function go() {
+    if (S.phase !== 'plan' || busy()) return;
+    S.phase = 'ff'; S.ffStart = performance.now(); K.goT = S.ffStart; S.locked = -1; S.shooter.tx = 240;
+    S.result = resolve(S.objs, S.objs.filter(o => o.state === 'shot').map(o => o.id));
+    for (const o of S.objs) o.burnAt = (o.state === 'alive' && o.life <= HORIZON) ? o.life : Infinity;
+    for (const f of S.frags) f.burnAt = f.life <= HORIZON ? f.life : Infinity;
+    say('CONTROL', 'Fast-forwarding 365 days. Watch what burns up.');
+    refresh();
+  }
+  function finish() {
+    S.phase = 'debrief'; const r = S.result;
+    const cleared = S.best > 0 ? r.score >= CLEAR_FRAC * S.best : r.score >= 0;
+    S.cleared = cleared;
+    if (S.mode === 'cases') {
+      const e = rec[S.cfg.id] || { best: -99, tries: 0, cleared: false, par: S.best };
+      e.best = Math.max(e.best, r.score); e.tries++; e.cleared = e.cleared || cleared; e.par = S.best; rec[S.cfg.id] = e; saveRec();
+    }
+    say(cleared ? 'GUNNER' : 'CONTROL', cleared ? 'Case cleared. Score ' + r.score + ' of ' + S.best + ' possible.' : 'Not cleared. You scored ' + r.score + ' and need ' + Math.ceil(CLEAR_FRAC * S.best) + '.');
+    renderReport(); refresh();
+  }
+  function retry() { if (S.phase === 'debrief') genMission(S.mode === 'cases' ? S.cfg : { ...S.cfg }); }
+  function playCase(id) {
+    const c = CASES.find(x => x.id === id); if (!c || S.phase === 'ff' || busy()) return;
+    setMode('cases', true); genMission(c);
+    $('cv').scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'start' });
+  }
+  function nextCase() {
+    const k = CASES.findIndex(c => c.id === S.cfg.id); if (k >= 0 && k + 1 < CASES.length) playCase(CASES[k + 1].id);
+  }
+  function creativeCfg(seed) {
+    const g = (id, d) => ($(id) ? +$(id).value : d);
+    return { id: 'creative', name: 'Creative case', seed: seed || (1 + Math.floor(Math.random() * 1e6)), solar: g('kSolar', 130), mix: $('kMix') ? $('kMix').value : 'mixed',
+      ammo: g('kAmmo', 4), n: g('kN', 8), sigma: g('kModel', 0.3) };
+  }
+  function newRandom() { if (S.phase === 'ff' || busy()) return; genMission(creativeCfg()); }
+  function setMode(m, silent) {
+    S.mode = m; $('tCases').setAttribute('aria-pressed', m === 'cases'); $('tCreative').setAttribute('aria-pressed', m === 'creative');
+    if (!silent) { if (m === 'cases') genMission(CASES.find(c => c.id === (S.cfg && S.cfg.id)) || CASES[0]); else genMission(creativeCfg()); }
+    renderSide();
+  }
+
+  // ---------- views ----------
+  const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const stat = (k, v) => '<div class="stat"><span>' + k + '</span><b>' + v + '</b></div>';
+  const chip = (k, v) => '<span class="chip">' + k + '<b>' + esc(v) + '</b></span>';
+
+  function renderDash() {
+    const el = $('dash'); if (S.phase === 'debrief') { el.hidden = true; return; } el.hidden = false;
+    const c = S.cfg, expected = S.objs.reduce((t, o) => t + (1 - S.pred[o.id]), 0);
+    const rec2 = S.objs.filter(o => S.pred[o.id] < 0.5).length;
+    const rows = S.objs.map((o, i) => {
+      const p = S.pred[o.id], st = o.state === 'shot' ? 'Shot' : o.queued ? 'Queued' : S.ignored[o.id] ? 'Ignored' : 'Open';
+      const dis = S.phase !== 'plan' || o.state !== 'alive';
+      return '<tr class="rowc' + (i === S.locked ? ' sel' : '') + '" data-i="' + i + '"><td>' + o.id + '</td><td>' + esc(o.type) + '</td><td>' + o.size +
+        '</td><td>' + o.perigee + ' / ' + o.apogee + ' km</td><td>' + o.drag + '</td><td>' + SIZE_FRAGS[o.size] +
+        '</td><td><span class="meter' + (p < 0.5 ? ' low' : '') + '"><s style="width:' + Math.round(p * 100) + '%"></s></span>' + Math.round(p * 100) + '%</td>' +
+        '<td class="' + (p < 0.5 ? 't-up' : 't-fell') + '">' + (p < 0.5 ? 'Stays up' : 'Comes down') + '</td>' +
+        '<td class="acts"><button type="button" class="shoot' + (o.queued || o.state === 'shot' ? ' on' : '') + '" data-act="shoot" data-i="' + i + '"' +
+        (dis || o.queued || avail() <= 0 ? ' disabled' : '') + '>Shoot</button><button type="button" class="' + (S.ignored[o.id] ? 'on' : '') +
+        '" data-act="ignore" data-i="' + i + '"' + (dis || o.queued ? ' disabled' : '') + '>Ignore</button> <span class="note">' + st + '</span></td></tr>';
+    }).join('');
+    el.innerHTML = '<h2>BRIEFING · ' + esc(c.name) + '</h2><div class="chips">' +
+      chip('Solar F10.7', c.solar + ' ' + SOLAR_NAME(c.solar)) + chip('Orbit mix', MIX_NAME[c.mix]) + chip('Objects', c.n) + chip('Ammo', c.ammo) +
+      chip('Horizon', HORIZON + ' days') + chip('Model noise', c.sigma <= 0.2 ? 'Low' : c.sigma <= 0.35 ? 'Medium' : 'High') + '</div>' +
+      '<p class="summary">The model expects about <b>' + expected.toFixed(1) + '</b> of these ' + c.n + ' objects to still be up in a year, and flags <b>' + rec2 +
+      '</b> as likely to stay. A fragment that stays up counts as half a hazard, and bigger objects make more of them. You have <b>' + S.shots + '</b> shot' + (S.shots === 1 ? '' : 's') + ' left.</p>' +
+      '<div class="tablewrap"><table><thead><tr><th>ID</th><th>Type</th><th>Size</th><th>Perigee / apogee</th><th>Drag</th><th>Fragments if shot</th><th>P(down in 365 d)</th><th>Model says</th><th>Your call</th></tr></thead><tbody>' +
+      rows + '</tbody></table></div>';
+  }
+
+  function renderReport() {
+    const r = S.result, el = $('report'); el.hidden = false;
+    const need = Math.ceil(CLEAR_FRAC * S.best);
+    el.innerHTML = '<h2>DEBRIEF · ' + esc(S.cfg.name).toUpperCase() + '</h2>' +
+      '<div class="banner ' + (S.cleared ? 'win' : 'lose') + '">' + (S.cleared ? 'Case cleared' : 'Not cleared yet. Score ' + need + ' to clear') + '</div>' +
+      '<div class="stats">' + stat('Hazards if you did nothing', r.baseline) + stat('Hazards after your shots', +r.after.toFixed(1)) +
+      stat('Your score', r.score) + stat('Trusting the model', S.model) + stat('Best possible', S.best) + '</div>' +
+      '<div class="tablewrap"><table><thead><tr><th>ID</th><th>Type</th><th>Size</th><th>Perigee</th><th>Model said</th><th>Lifetime</th><th>Result</th></tr></thead><tbody>' +
+      r.rows.map(x => '<tr><td>' + x.o.id + '</td><td>' + esc(x.o.type) + '</td><td>' + x.o.size + '</td><td>' + x.o.perigee + ' km</td><td>' +
+        Math.round(S.pred[x.o.id] * 100) + '% down</td><td>' + Math.round(x.o.life).toLocaleString() + ' d</td><td class="t-' + x.status + '">' + esc(x.result) + '</td></tr>').join('') +
+      '</tbody></table></div><p class="note">Lifetime is the simulator\'s hidden answer. "Trusting the model" is the score you would get by shooting only what it says stays up, in order of confidence, up to your ammo.</p>';
+    el.scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'nearest' });
+  }
+
+  function renderSide() {
+    const el = $('side');
+    if (S.mode === 'cases') {
+      el.innerHTML = '<h2>CASE FILES</h2><p class="note">Replay any case to beat your score. A case is cleared at ' + Math.round(CLEAR_FRAC * 100) + '% of the best possible score.</p><div class="cases">' +
+        CASES.map(c => {
+          const e = rec[c.id], st = !e ? 'new' : e.cleared ? 'cleared' : 'tried';
+          return '<div class="case' + (S.cfg && S.cfg.id === c.id ? ' cur' : '') + '"><h3>' + esc(c.name) + '</h3><p>' + esc(c.blurb) + '</p><div class="chips">' +
+            chip('Sun', c.solar) + chip('Ammo', c.ammo) + chip('Objects', c.n) + '</div><div class="st ' + st + '">' +
+            (!e ? 'New' : (e.cleared ? 'Cleared' : 'Attempted') + ' · best ' + e.best + ' of ' + e.par) + '</div>' +
+            '<button type="button" data-case="' + c.id + '">' + (e ? 'Replay' : 'Play') + '</button></div>';
+        }).join('') + '</div>';
+    } else {
+      const c = S.cfg;
+      el.innerHTML = '<h2>CREATIVE MODE</h2><p class="note">Tune the conditions and the model, then start a new random case. Easy gives a sharper model and fewer objects.</p><div class="controls">' +
+        sel('kDiff', 'Difficulty', [['custom', 'Custom'], ['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']], 'custom') +
+        sel('kSolar', 'Solar activity', [[75, 'Quiet (75)'], [130, 'Normal (130)'], [200, 'Active (200)'], [250, 'Storm (250)']], c.solar) +
+        sel('kMix', 'Object mix', [['low', 'Low-orbit heavy'], ['mixed', 'Mixed'], ['high', 'High-orbit heavy']], c.mix) +
+        sel('kAmmo', 'Ammo', [[3, '3'], [4, '4'], [5, '5']], c.ammo) +
+        sel('kN', 'Objects', [[6, '6'], [8, '8'], [10, '10']], c.n) +
+        sel('kModel', 'Model accuracy', [[0.15, 'High'], [0.3, 'Medium'], [0.6, 'Low']], c.sigma) +
+        '</div><div class="controls"><button type="button" class="primary" id="bApply">New random case</button><button type="button" id="bSame">Restart this case with these settings</button></div>';
+      $('bApply').onclick = newRandom;
+      $('bSame').onclick = () => { if (S.phase !== 'ff' && !busy()) genMission(creativeCfg(S.cfg.seed)); };
+      $('kDiff').onchange = e => { const p = PRESETS[e.target.value]; if (!p) return; $('kSolar').value = p.solar; $('kAmmo').value = p.ammo; $('kN').value = p.n; $('kModel').value = p.sigma; };
+      for (const id of ['kSolar', 'kMix', 'kAmmo', 'kN', 'kModel']) $(id).onchange = () => { $('kDiff').value = 'custom'; };
+    }
+  }
+  function sel(id, label, opts, cur) {
+    return '<label class="knob" for="' + id + '">' + label + '<select id="' + id + '">' +
+      opts.map(([v, t]) => '<option value="' + v + '"' + (String(v) === String(cur) ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label>';
+  }
+
+  function refresh() {
+    $('hCase').textContent = S.cfg ? S.cfg.name : '-'; $('hShots').textContent = S.shots;
+    $('hScore').textContent = S.phase === 'debrief' && S.result ? S.result.score : '-';
+    const e = S.mode === 'cases' && S.cfg ? rec[S.cfg.id] : null;
+    $('hBestWrap').hidden = S.mode !== 'cases'; $('hBest').textContent = e ? e.best : '-';
+    const plan = S.phase === 'plan';
+    $('bFire').disabled = !(plan && S.locked >= 0 && avail() > 0 && S.objs[S.locked].state === 'alive' && !S.objs[S.locked].queued);
+    $('bGo').disabled = !plan || busy();
+    const deb = S.phase === 'debrief';
+    $('bFire').hidden = $('bGo').hidden = deb;
+    $('bRetry').hidden = !deb;
+    $('bNext').hidden = !(deb && S.mode === 'cases' && CASES.findIndex(c => c.id === S.cfg.id) < CASES.length - 1);
+    $('bNew').hidden = !(deb && S.mode === 'creative');
+    renderDash();
+    if (S.mode === 'cases') renderSide();
+  }
+
+  // ---------- 3D meshes ----------
+  function octa(sx, sy, sz) {
+    return { v: [[sx, 0, 0], [-sx, 0, 0], [0, sy, 0], [0, -sy, 0], [0, 0, sz], [0, 0, -sz]],
+      f: [[0, 2, 4], [2, 1, 4], [1, 3, 4], [3, 0, 4], [2, 0, 5], [1, 2, 5], [3, 1, 5], [0, 3, 5]] };
+  }
+  function box(x, y, z) {
+    const v = []; for (const a of [-1, 1]) for (const b of [-1, 1]) for (const c of [-1, 1]) v.push([a * x, b * y, c * z]);
+    return { v, f: [[0, 1, 3, 2], [4, 5, 7, 6], [0, 1, 5, 4], [2, 3, 7, 6], [0, 2, 6, 4], [1, 3, 7, 5]] };
+  }
+  function prism(n, r, len) {
+    const v = [], f = [];
+    for (const x of [-len / 2, len / 2]) for (let i = 0; i < n; i++) v.push([x, r * Math.cos(i / n * 6.283), r * Math.sin(i / n * 6.283)]);
+    for (let i = 0; i < n; i++) f.push([i, (i + 1) % n, n + (i + 1) % n, n + i]);
+    f.push([...Array(n).keys()]); f.push([...Array(n).keys()].map(k => k + n));
+    return { v, f };
+  }
+  const meshCache = {};
+  function meshFor(type, seed) {
+    const k = type + seed; if (meshCache[k]) return meshCache[k];
+    const r = rng(seed);
+    const m = type === 'ROCKET BODY' ? prism(6, 0.38, 1.7)
+      : type === 'UNKNOWN' ? box(0.55 + r() * .3, 0.55 + r() * .3, 0.55 + r() * .3)
+      : octa(1, 0.35 + r() * 0.35, 0.25 + r() * 0.3);
+    return (meshCache[k] = m);
+  }
+  const BASE = { DEBRIS: [172, 160, 138], 'ROCKET BODY': [170, 188, 205], UNKNOWN: [160, 140, 190] };
+  function drawMesh(m, cx, cy, sc, rx, ry, rz, base, burn) {
+    const pts = m.v.map(p => {
+      let [x, y, z] = p, c = Math.cos(rx), s = Math.sin(rx); [y, z] = [y * c - z * s, y * s + z * c];
+      c = Math.cos(ry); s = Math.sin(ry); [x, z] = [x * c + z * s, -x * s + z * c];
+      c = Math.cos(rz); s = Math.sin(rz); [x, y] = [x * c - y * s, x * s + y * c];
+      return [x, y, z];
+    });
+    const faces = m.f.map(ix => {
+      const a = pts[ix[0]], b = pts[ix[1]], c = pts[ix[2]];
+      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1;
+      const d = Math.abs((-0.5 * nx + -0.6 * ny + -0.62 * nz) / l);
+      return { ix, z: ix.reduce((t, i) => t + pts[i][2], 0) / ix.length, d };
+    }).sort((p, q) => q.z - p.z);
+    for (const f of faces) {
+      const lvl = Math.floor((0.28 + 0.72 * f.d) * 4) / 4;
+      let col = base.map(v => v * lvl);
+      if (burn > 0) col = col.map((v, i) => v * (1 - burn) + [255, 150, 40][i] * burn);
+      ctx.fillStyle = 'rgb(' + col.map(Math.round).join(',') + ')';
+      ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 0.6;
+      ctx.beginPath();
+      f.ix.forEach((i, k) => { const k2 = 1 / (1 + pts[i][2] * 0.1); const x = cx + pts[i][0] * sc * k2, y = cy + pts[i][1] * sc * k2; k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+  }
+
+  // ---------- drawing helpers ----------
+  const rect = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
+  const bevel = (x, y, w, h, fill) => { rect(x, y, w, h, PAL.lo); rect(x + 1, y + 1, w - 2, h - 2, PAL.hi); rect(x + 2, y + 2, w - 4, h - 4, fill); };
+  function txt(s, x, y, c, align, size) {
+    ctx.font = (size || 8) + 'px "Press Start 2P", monospace'; ctx.textAlign = align || 'left'; ctx.textBaseline = 'top';
+    ctx.fillStyle = '#000'; ctx.fillText(s, x + 1, y + 1); ctx.fillStyle = c; ctx.fillText(s, x, y);
+  }
+  const wsPath = () => { ctx.beginPath(); ctx.moveTo(40, 104); ctx.lineTo(440, 104); ctx.lineTo(370, 226); ctx.lineTo(110, 226); ctx.closePath(); };
+
+  const stars = Array.from({ length: 70 }, (_, i) => { const r = rng(i * 97 + 3); return { x: 30 + r() * 420, y: 100 + r() * 130, s: r() < .15 ? 2 : 1, tw: r() * 6 }; });
+
+  function drawFrame() {
+    rect(0, 0, W, H, PAL.frame);
+    for (let y = 0; y < H; y += 6) rect(0, y, W, 1, 'rgba(0,0,0,.12)');
+    rect(0, 0, W, 2, PAL.hi); rect(0, 99, W, 3, PAL.lo);
+    // rivets
+    for (const [x, y] of [[112, 12], [112, 86], [128, 12], [352, 12], [368, 12], [112, 50], [368, 50]]) rect(x, y, 3, 3, PAL.lo);
+    // lamps
+    const blink = Math.floor(performance.now() / 500) % 2;
+    for (const [x, y] of [[124, 40], [124, 54], [356, 40], [356, 54]]) rect(x, y, 4, 4, blink ? PAL.alert : '#7a2a24');
+  }
+
+  function drawScope() {
+    bevel(6, 4, 100, 94, '#000');
+    txt('SOLAR F10.7', 12, 10, PAL.crt);
+    const lvl = S.cfg.solar, r = rng(S.cfg.seed + 11);
+    for (let i = 0; i < 18; i++) {
+      const h = Math.max(4, ((lvl - 50) / 220) * 40 * (1 + 0.28 * Math.sin(i * 0.8 + r() * 2)) + 6);
+      rect(13 + i * 5, 74 - h, 4, h, i === 17 ? PAL.amber : PAL.crtMd);
+    }
+    rect(12, 75, 90, 1, PAL.crt);
+    const name = lvl <= 75 ? 'QUIET' : lvl <= 130 ? 'NORMAL' : lvl <= 200 ? 'ACTIVE' : 'STORM';
+    txt(name + ' ' + lvl, 12, 82, PAL.amber);
+  }
+
+  function drawRadar(t) {
+    bevel(146, 4, 188, 94, '#02140a');
+    const cx = 240, cy = 52;
+    ctx.strokeStyle = PAL.crtMd; ctx.lineWidth = 1;
+    for (const rr of [14, 26, 40]) { ctx.beginPath(); ctx.arc(cx, cy, rr, 0, 7); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(cx - 40, cy); ctx.lineTo(cx + 40, cy); ctx.moveTo(cx, cy - 40); ctx.lineTo(cx, cy + 40); ctx.stroke();
+    const a = (t / 1800) % (Math.PI * 2);
+    ctx.strokeStyle = PAL.crt; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * 40, cy + Math.sin(a) * 40); ctx.stroke();
+    rect(cx - 1, cy - 1, 3, 3, PAL.ink);
+    const res = S.phase === 'debrief' && S.result ? Object.fromEntries(S.result.rows.map(x => [x.o.id, x.status])) : {};
+    S.objs.forEach((o, i) => {
+      if (o.state === 'gone') return;
+      const rr = 8 + (o.perigee - 300) / 500 * 30, x = cx + Math.cos(o.angle) * rr, y = cy + Math.sin(o.angle) * rr;
+      let c = PAL.amber;
+      if (res[o.id]) c = res[o.id] === 'up' ? PAL.alert : res[o.id] === 'fell' ? PAL.ok : PAL.lamp;
+      if (o.state === 'shot') c = '#667788';
+      if (i === S.locked && Math.floor(t / 180) % 2) c = '#fff';
+      const sz = o.size === 'LARGE' ? 4 : o.size === 'MEDIUM' ? 3 : 2;
+      rect(Math.round(x - sz / 2), Math.round(y - sz / 2), sz, sz, c);
+    });
+    const lk = S.locked >= 0, lc = lk ? PAL.alert : '#4a2a26';
+    'LOCK'.split('').forEach((ch, i) => { txt(ch, 158, 22 + i * 12, lc); txt(ch, 318, 22 + i * 12, lc); });
+    txt('ORBIT', 240, 90, PAL.crt, 'center', 6);
+  }
+
+  function drawComm(t) {
+    bevel(374, 4, 100, 94, PAL.crtDk);
+    const sx = 378, sy = 8, sw = 92, sh = 86, talking = (t - S.capT) < Math.min(2600, S.caption.length * 28 + 300);
+    rect(sx, sy, sw, sh, '#0a2a17');
+    const cx = sx + 46, mouthOpen = talking && Math.floor(t / 110) % 2;
+    ctx.fillStyle = PAL.crtMd;
+    if (S.speaker === 'GUNNER') {
+      rect(cx - 20, sy + 18, 40, 38, PAL.crtMd); rect(cx - 17, sy + 21, 34, 32, '#0d4a28');
+      rect(cx - 12, sy + 28, 8, 7, PAL.crt); rect(cx + 4, sy + 28, 8, 7, PAL.crt);
+      for (let i = 0; i < 6; i++) rect(cx - 12 + i * 5, sy + 46 - (talking ? Math.floor((Math.sin(t / 60 + i * 2) + 1) * 3) : 0), 3, 2 + (talking ? 3 : 0), PAL.crt);
+      rect(cx - 1, sy + 8, 2, 10, PAL.crtMd); rect(cx - 3, sy + 6, 6, 3, PAL.crt);
+      rect(cx - 28, sy + 62, 56, 24, PAL.crtMd);
+    } else {
+      ctx.beginPath(); ctx.ellipse(cx, sy + 36, 22, 28, 0, 0, 7); ctx.fill();
+      rect(cx - 22, sy + 30, 44, 14, '#06200f'); rect(cx - 20, sy + 33, 16, 3, PAL.crt); rect(cx + 4, sy + 33, 16, 3, PAL.crt);
+      rect(cx - 12, sy + 16, 24, 3, PAL.crt);
+      rect(cx - 14, sy + 46, 28, 14, '#2fb868');
+      rect(cx - 6, sy + 53, 12, mouthOpen ? 5 : 2, '#0a2a17');
+      rect(cx - 30, sy + 64, 60, 22, PAL.crtMd); rect(cx - 8, sy + 64, 16, 6, PAL.crt);
+    }
+    for (let y = sy; y < sy + sh; y += 2) rect(sx, y, sw, 1, 'rgba(0,0,0,.28)');
+    if (Math.random() < .08) rect(sx, sy + Math.floor(Math.random() * sh), sw, 1, 'rgba(120,255,160,.25)');
+    txt(S.speaker, sx + 3, sy + sh - 10, PAL.amber, 'left', 6);
+  }
+
+  function drawDash(t) {
+    bevel(8, 230, 150, 66, '#000');
+    const o = S.locked >= 0 ? S.objs[S.locked] : null;
+    if (o) {
+      txt(o.id, 14, 238, PAL.amber);
+      txt(o.type === 'ROCKET BODY' ? 'R.BODY' : o.type === 'UNKNOWN' ? 'UNKNWN' : o.type, 14, 250, PAL.crt);
+      txt(o.size, 14, 262, PAL.crt);
+      txt('PER ' + o.perigee, 84, 238, PAL.crt); txt('APO ' + o.apogee, 84, 250, PAL.crt);
+      txt('DRAG ' + o.drag.slice(0, 3).toUpperCase(), 84, 262, PAL.crt);
+      const p = S.pred[o.id];
+      txt('DOWN ' + Math.round(p * 100) + '%', 14, 280, p > .5 ? PAL.ok : PAL.alert);
+    } else {
+      if (Math.floor(t / 500) % 2) txt('NO LOCK', 14, 250, PAL.alert);
+      txt('CLICK A TARGET', 14, 272, '#678', 'left', 6);
+    }
+    // joystick well (the stick itself is the vector overlay, see drawStick)
+    bevel(180, 232, 120, 64, '#0b1219');
+    // right: ammo + day
+    bevel(322, 230, 150, 66, '#000');
+    txt('AMMO', 330, 238, PAL.crt);
+    for (let i = 0; i < S.maxShots; i++) rect(330 + i * 16, 250, 11, 14, i < S.shots ? PAL.amber : '#2a2417');
+    const day = Math.min(HORIZON, Math.round(S.day));
+    txt('DAY ' + String(day).padStart(3, '0') + '/' + HORIZON, 330, 272, S.phase === 'ff' ? PAL.alert : PAL.crt);
+    rect(330, 286, 134, 4, '#10301c'); rect(330, 286, Math.round(134 * day / HORIZON), 4, S.phase === 'ff' ? PAL.alert : PAL.crtMd);
+  }
+
+  function wrapLines(s, maxW) {
+    ctx.font = '8px "Press Start 2P", monospace'; const words = s.split(' '), lines = []; let cur = '';
+    for (const w of words) { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; }
+    if (cur) lines.push(cur); return lines;
+  }
+
+  function drawWindshield(t, dt) {
+    ctx.save(); wsPath(); ctx.clip();
+    const g = ctx.createLinearGradient(0, 104, 0, 226); g.addColorStop(0, '#050a1f'); g.addColorStop(1, '#0c1a44');
+    ctx.fillStyle = g; ctx.fillRect(0, 100, W, 130);
+    const speed = S.phase === 'ff' ? 60 : 2;
+    for (const s of stars) {
+      s.y += speed * dt / 1000; if (s.y > 226) { s.y = 104; s.x = 30 + Math.random() * 420; }
+      rect(Math.round(s.x), Math.round(s.y), s.s, S.phase === 'ff' ? 3 : s.s, Math.sin(t / 400 + s.tw) > 0 ? '#fff' : '#9fb0d8');
+    }
+    // earth limb
+    ctx.fillStyle = '#0f2e63'; ctx.beginPath(); ctx.arc(240, 216 + 420, 420, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#4aa3ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(240, 216 + 420, 420, Math.PI * 1.35, Math.PI * 1.65); ctx.stroke();
+    ctx.strokeStyle = 'rgba(74,163,255,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(240, 219 + 420, 420, Math.PI * 1.3, Math.PI * 1.7); ctx.stroke();
+
+    const day = S.day;
+    // objects
+    S.objs.forEach((o, i) => {
+      if (o.state === 'gone') return;
+      o.rx += o.vx * dt / 1000; o.ry += o.vy * dt / 1000; o.rz += o.vz * dt / 1000;
+      const bob = RM ? 0 : Math.sin(t / 900 + o.phase) * 3;
+      o.px = o.sx; o.py = o.sy + bob; o.pr = SIZE_R[o.size] + 3;
+      if (o.state === 'shot') return;
+      let burn = 0, sc = SIZE_R[o.size];
+      if (S.phase === 'ff' && o.burnAt <= day) {
+        if (o.state !== 'burn') { o.state = 'burn'; o.b0 = t; }
+        const p = (t - o.b0) / 600; if (p >= 1) { o.state = 'gone'; return; }
+        burn = Math.min(1, p * 2); sc *= 1 + p * 0.6;
+        for (let k = 0; k < 3; k++) rect(Math.round(o.px + (Math.random() - .5) * sc * 2), Math.round(o.py + (Math.random() - .5) * sc * 2), 2, 2, Math.random() < .5 ? '#ffb347' : '#ff5a2a');
+        ctx.globalAlpha = 1 - p * 0.7;
+      }
+      if (S.ignored[o.id]) ctx.globalAlpha = 0.55;
+      drawMesh(meshFor(o.type, o.meshSeed), o.px, o.py, sc, o.rx, o.ry, o.rz, BASE[o.type], burn);
+      ctx.globalAlpha = 1;
+      const h = S.pred[o.id];
+      if (S.phase === 'plan') txt(S.ignored[o.id] ? 'IGN' : o.queued ? 'AIM' : Math.round(h * 100) + '%', o.px, o.py + sc + 3, S.ignored[o.id] || o.queued ? PAL.amber : h > .5 ? PAL.ok : PAL.alert, 'center', 6);
+      if (S.phase === 'debrief' && o.state === 'alive' && o.life > HORIZON) txt('UP', o.px, o.py + sc + 3, PAL.alert, 'center', 6);
+      if (S.phase === 'debrief' && o.state === 'alive' && o.life <= HORIZON) txt('?', o.px, o.py, '#fff', 'center', 6);
+      if (i === S.locked) bracket(o.px, o.py, o.pr + 4);
+    });
+    // fragments
+    for (const f of S.frags) {
+      if (f.state === 'gone') continue;
+      f.x += (f.homeX - f.x) * Math.min(1, dt / 500) + f.vx * dt / 4000; f.y += (f.homeY - f.y) * Math.min(1, dt / 500) + f.vy * dt / 4000;
+      f.rx += 1.4 * dt / 1000; f.ry += 1.1 * dt / 1000; f.rz += 0.8 * dt / 1000;
+      let burn = 0, sc = 5;
+      if (S.phase === 'ff' && f.burnAt <= day) {
+        if (f.state !== 'burn') { f.state = 'burn'; f.b0 = t; }
+        const p = (t - f.b0) / 500; if (p >= 1) { f.state = 'gone'; continue; } burn = Math.min(1, p * 2); ctx.globalAlpha = 1 - p * 0.7;
+        rect(Math.round(f.x + (Math.random() - .5) * 8), Math.round(f.y + (Math.random() - .5) * 8), 2, 2, '#ff8a3a');
+      }
+      drawMesh(meshFor('DEBRIS', f.seed), f.x, f.y, sc, f.rx, f.ry, f.rz, [200, 170, 140], burn); ctx.globalAlpha = 1;
+      if (S.phase === 'debrief' && f.life > HORIZON) rect(Math.round(f.x) - 1, Math.round(f.y) + 7, 3, 1, PAL.alert);
+    }
+    // laser + flash
+    if (S.laser && t - S.laser.t < 200) {
+      ctx.strokeStyle = '#ff4d4d'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(S.laser.x0, 205); ctx.lineTo(S.laser.x, S.laser.y); ctx.stroke();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
+    }
+    S.flashes = S.flashes.filter(f => t - f.t < 400);
+    for (const f of S.flashes) { const p = (t - f.t) / 400; ctx.strokeStyle = 'rgba(255,200,90,' + (1 - p) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(f.x, f.y, 4 + p * 26, 0, 7); ctx.stroke(); }
+    // caption
+    const shown = S.caption.slice(0, Math.floor((t - S.capT) / 22)), lines = wrapLines(S.caption, 260);
+    let n = 0, y = 110; const who = S.speaker;
+    for (const ln of lines) {
+      const part = shown.slice(n, n + ln.length + 1).slice(0, ln.length); n += ln.length + 1;
+      if (part.trim().length || n <= shown.length) txt(part, 240, y, who === 'GUNNER' ? PAL.crt : PAL.amber, 'center'); y += 11;
+    }
+    drawShooter(t);
+    ctx.restore();
+    ctx.strokeStyle = PAL.hi; ctx.lineWidth = 2; wsPath(); ctx.stroke();
+    ctx.strokeStyle = PAL.lamp; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(40, 103.5); ctx.lineTo(440, 103.5); ctx.stroke();
+  }
+  function drawShooter(t) {
+    const x = Math.round(S.shooter.x), y = 213, moving = Math.abs(S.shooter.tx - S.shooter.x) > 2;
+    rect(x - 2, y + 6, 5, 3 + (Math.floor(t / 70) % 3) + (moving ? 2 : 0), Math.floor(t / 90) % 2 ? '#ffb347' : '#ff6a2a');
+    rect(x - 1, y - 9, 3, 3, '#e8eef6'); rect(x - 3, y - 6, 7, 5, '#b8c6d8'); rect(x - 8, y - 1, 17, 5, '#8da2ba');
+    rect(x - 11, y + 2, 23, 3, PAL.hi); rect(x - 12, y + 4, 3, 3, PAL.alert); rect(x + 10, y + 4, 3, 3, PAL.alert);
+    rect(x - 1, y - 4, 3, 3, '#4aa3ff'); rect(x - 3, y - 6, 1, 5, '#e8eef6');
+  }
+  function bracket(x, y, r) {
+    ctx.strokeStyle = PAL.alert; ctx.lineWidth = 1.5;
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      ctx.beginPath(); ctx.moveTo(x + sx * r, y + sy * (r - 6)); ctx.lineTo(x + sx * r, y + sy * r); ctx.lineTo(x + sx * (r - 6), y + sy * r); ctx.stroke();
+    }
+  }
+  function reticle(x, y) {
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, 6, 0, 7); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x - 10, y); ctx.lineTo(x - 3, y); ctx.moveTo(x + 3, y); ctx.lineTo(x + 10, y);
+    ctx.moveTo(x, y - 10); ctx.lineTo(x, y - 3); ctx.moveTo(x, y + 3); ctx.lineTo(x, y + 10); ctx.stroke();
+  }
+
+  // ---------- joystick: vector overlay (rubber boot, chrome shaft, pistol grip, thumb switch, guarded button) ----------
+  // Local frame: origin at the gimbal pivot, y up is negative. The stick leans toward the shooter, the trigger
+  // squeezes on every shot. Trigger fires, thumb switch cycles targets, guarded red button fast-forwards.
+  const sk = $('stick'), jc = sk.getContext('2d');
+  const SW = 280, SH = 148, PX = 140, PY = 142;
+  const stickFit = () => {
+    const r = sk.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2.5);
+    const w = Math.max(1, Math.round(r.width * d));
+    if (sk.width !== w) { sk.width = w; sk.height = Math.round(w * SH / SW); }
+  };
+  if (window.ResizeObserver) new ResizeObserver(stickFit).observe(sk);
+  stickFit();
+
+  const grad = (x0, y0, x1, y1, stops) => { const g = jc.createLinearGradient(x0, y0, x1, y1); for (const [o, c] of stops) g.addColorStop(o, c); return g; };
+  const radial = (x, y, r0, x1, y1, r1, stops) => { const g = jc.createRadialGradient(x, y, r0, x1, y1, r1); for (const [o, c] of stops) g.addColorStop(o, c); return g; };
+  const rrect = (x, y, w, h, r) => { jc.beginPath(); if (jc.roundRect) jc.roundRect(x, y, w, h, r); else jc.rect(x, y, w, h); };
+  const disc = (x, y, r, fill) => { jc.beginPath(); jc.arc(x, y, r, 0, 7); jc.fillStyle = fill; jc.fill(); };
+  const ring = (x, y, r, c, w) => { jc.beginPath(); jc.arc(x, y, r, 0, 7); jc.strokeStyle = c; jc.lineWidth = w; jc.stroke(); };
+  const since = (t0, t, ms) => Math.max(0, 1 - (t - t0) / ms);
+
+  const GRIP = new Path2D();
+  GRIP.moveTo(-13, -72); GRIP.bezierCurveTo(-23, -84, -23, -108, -18, -122); GRIP.quadraticCurveTo(-16, -135, 0, -136);
+  GRIP.quadraticCurveTo(16, -135, 18, -122); GRIP.bezierCurveTo(22, -108, 22, -84, 13, -72); GRIP.closePath();
+
+  function drawStick(t, dt) {
+    const k = sk.width / SW; if (!k || !isFinite(k)) return;
+    jc.setTransform(1, 0, 0, 1, 0, 0); jc.clearRect(0, 0, sk.width, sk.height); jc.setTransform(k, 0, 0, k, 0, 0);
+    const want = Math.max(-0.32, Math.min(0.32, (S.shooter.x - 240) / 150 * 0.3));
+    K.tilt += (want - K.tilt) * Math.min(1, dt / 90);
+    const tr = since(K.trigT, t, 170), gp = since(K.goT, t, 260), hp = since(K.hatT, t, 170);
+    const locked = S.locked >= 0, ff = S.phase === 'ff', h = K.hover;
+    const cs = Math.cos(K.tilt), sn = Math.sin(K.tilt), T = (x, y) => [x * cs - y * sn, x * sn + y * cs];
+
+    jc.save(); jc.translate(PX, PY);
+    // contact shadow on the panel
+    jc.beginPath(); jc.ellipse(0, -2, 74, 11, 0, 0, 7); jc.fillStyle = 'rgba(0,0,0,.45)'; jc.fill();
+
+    // rubber boot: base stays on the plate, top follows the stick
+    const L0 = [-38, 2], R0 = [38, 2], [lx, ly] = T(-15, -46), [rx, ry] = T(15, -46);
+    jc.beginPath(); jc.moveTo(L0[0], L0[1]); jc.lineTo(lx, ly); jc.lineTo(rx, ry); jc.lineTo(R0[0], R0[1]); jc.closePath();
+    jc.fillStyle = grad(-38, 0, 38, 0, [[0, '#07080a'], [.45, '#2a2f36'], [.7, '#15181c'], [1, '#050607']]); jc.fill();
+    for (let i = 1; i < 8; i++) {
+      const f = i / 8, ax = L0[0] + (lx - L0[0]) * f, ay = L0[1] + (ly - L0[1]) * f, bx = R0[0] + (rx - R0[0]) * f, by = R0[1] + (ry - R0[1]) * f;
+      jc.beginPath(); jc.moveTo(ax, ay); jc.quadraticCurveTo((ax + bx) / 2, (ay + by) / 2 + 3.5, bx, by);
+      jc.strokeStyle = 'rgba(0,0,0,.75)'; jc.lineWidth = 1.6; jc.stroke();
+      jc.beginPath(); jc.moveTo(ax, ay + 1.6); jc.quadraticCurveTo((ax + bx) / 2, (ay + by) / 2 + 5, bx, by + 1.6);
+      jc.strokeStyle = 'rgba(255,255,255,.07)'; jc.lineWidth = 1; jc.stroke();
+    }
+
+    // everything above the boot leans with the stick; a shot nudges it down a little
+    jc.rotate(K.tilt); jc.translate(0, 2.5 * tr);
+    jc.fillStyle = grad(-6, 0, 6, 0, [[0, '#59626e'], [.35, '#eef2f7'], [.6, '#a9b3c0'], [1, '#3f4752']]); jc.fillRect(-6, -74, 12, 30);
+    rrect(-13, -76, 26, 9, 2); jc.fillStyle = grad(0, -76, 0, -67, [[0, '#9aa5b3'], [.5, '#4a5360'], [1, '#232a33']]); jc.fill();
+    jc.strokeStyle = '#000'; jc.lineWidth = .6; jc.stroke();
+
+    // grip: rubberised body with stipple, shoulder shading and a specular streak
+    jc.fillStyle = grad(-22, 0, 22, 0, [[0, '#0b0d10'], [.3, '#2c3138'], [.58, '#181b20'], [1, '#07080a']]); jc.fill(GRIP);
+    jc.save(); jc.clip(GRIP);
+    jc.fillStyle = 'rgba(255,255,255,.07)';
+    for (let y = -134; y < -72; y += 3) for (let x = -22; x < 22; x += 3) jc.fillRect(x + ((y / 3) & 1 ? 1.5 : 0), y, 1, 1);
+    jc.fillStyle = grad(0, -136, 0, -72, [[0, 'rgba(255,255,255,.08)'], [.5, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,.4)']]); jc.fillRect(-24, -136, 48, 64);
+    jc.fillStyle = grad(0, -128, 0, -86, [[0, 'rgba(255,255,255,0)'], [.5, 'rgba(255,255,255,.16)'], [1, 'rgba(255,255,255,0)']]); jc.fillRect(-10, -128, 2, 42);
+    jc.fillStyle = grad(0, -82, 0, -76, [[0, '#20252b'], [.5, '#59626e'], [1, '#15181c']]); jc.fillRect(-24, -82, 48, 5);
+    jc.restore();
+    jc.strokeStyle = 'rgba(255,255,255,.12)'; jc.lineWidth = 1; jc.stroke(GRIP);
+
+    // thumb switch (left half = previous target, right half = next target)
+    disc(0, -123, 10.5, radial(-3, -126, 1, 0, -123, 11, [[0, '#6f7986'], [1, '#1b1f25']]));
+    const hx = K.hatDir * 2.2 * hp;
+    disc(hx, -123, 7, radial(hx - 2, -125, 1, hx, -123, 7.5, [[0, '#4d5560'], [1, '#13161a']]));
+    jc.fillStyle = 'rgba(255,255,255,.4)';
+    jc.beginPath(); jc.moveTo(-3, -123); jc.lineTo(-5.6, -125.2); jc.lineTo(-5.6, -120.8); jc.fill();
+    jc.beginPath(); jc.moveTo(3, -123); jc.lineTo(5.6, -125.2); jc.lineTo(5.6, -120.8); jc.fill();
+    if (h === 'hatL' || h === 'hatR') ring(0, -123, 11.5, '#f2a93b', 1);
+
+    // guarded red button: fast-forward
+    disc(0, -99, 8.8, '#0a0a0a');
+    jc.save(); jc.beginPath(); jc.arc(0, -99, 7.2, 0, 7); jc.setLineDash([3.3, 3.3]); jc.strokeStyle = '#e8b100'; jc.lineWidth = 2.6; jc.stroke(); jc.restore();
+    const by = -99 + gp * 0.9;
+    disc(0, by, 4.7, ff ? radial(-1, by - 1, 1, 0, by, 5, [[0, '#ffc2b8'], [1, '#d83a2c']])
+                        : radial(-1.5, by - 1.5, 1, 0, by, 5, [[0, '#ff7a6a'], [1, '#9c120d']]));
+    if (h === 'go') ring(0, -99, 10.5, '#f2a93b', 1);
+
+    // two small caps: amber lights up with a lock, blue is a spare
+    for (const [x, c0, c1] of [[-12, locked ? '#ffd27a' : '#6a5a2c', locked ? '#d88a10' : '#2a220f'], [12, '#4b86c4', '#1a3350']]) {
+      disc(x, -108, 3.6, '#050607'); disc(x, -108, 2.9, radial(x - .8, -109, .5, x, -108, 3, [[0, c0], [1, c1]]));
+    }
+
+    // trigger: a lever on the front of the grip, drawn last so it sits in front
+    jc.save(); jc.translate(-19 + 3.2 * tr, -92); jc.rotate(-0.35 + 0.28 * tr);
+    rrect(-15, -4, 16, 8, 4); jc.fillStyle = grad(0, -4, 0, 4, [[0, '#8b95a2'], [.45, '#3a424d'], [1, '#14181d']]); jc.fill();
+    jc.strokeStyle = '#000'; jc.lineWidth = .6; jc.stroke();
+    disc(-12.5, 0, 2, locked && S.phase === 'plan' ? '#ff5a4d' : '#4a1d19');
+    jc.restore();
+    if (h === 'fire') ring(-26, -90, 11, '#f2a93b', 1);
+    jc.restore();
+
+    // base plate with screws and status lamps (lock / armed / fast-forward)
+    jc.save(); jc.translate(PX, PY);
+    rrect(-66, -8, 132, 15, 5); jc.fillStyle = grad(0, -8, 0, 7, [[0, '#5a6676'], [.15, '#2b333d'], [1, '#0d1116']]); jc.fill();
+    jc.strokeStyle = '#000'; jc.lineWidth = .8; jc.stroke();
+    for (const x of [-56, 56]) { disc(x, -1, 2.4, radial(x - .6, -1.6, .3, x, -1, 2.4, [[0, '#9aa5b3'], [1, '#2a313a']])); }
+    const blink = Math.floor(t / 300) % 2;
+    const lamps = [[-30, locked ? '#46e07a' : '#12301c', locked], [-18, S.shots > 0 ? '#ffb347' : '#33250d', S.shots > 0],
+                   [-6, ff ? (blink ? '#ff5a4d' : '#6b211b') : '#2e1210', ff && blink]];
+    for (const [x, c, lit] of lamps) { jc.save(); if (lit) { jc.shadowColor = c; jc.shadowBlur = 6; } rrect(x - 4, -3, 8, 3.2, 1.2); jc.fillStyle = c; jc.fill(); jc.restore(); }
+    jc.restore();
+  }
+
+  // pointer: convert to the stick's tilted local frame, then hit-test the controls
+  const stickLocal = e => {
+    const r = sk.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * SW - PX, y = (e.clientY - r.top) / r.height * SH - PY;
+    const c = Math.cos(-K.tilt), s = Math.sin(-K.tilt); return { x: x * c - y * s, y: x * s + y * c };
+  };
+  const stickHit = l => {
+    if (Math.hypot(l.x, l.y + 99) < 10) return 'go';
+    if (Math.hypot(l.x + 26, l.y + 90) < 11) return 'fire';
+    if (Math.hypot(l.x, l.y + 123) < 11) return l.x < 0 ? 'hatL' : 'hatR';
+    return '';
+  };
+  const STICK_TIPS = { fire: 'Trigger: fire at the locked target (F)', go: 'Fast-forward 365 days (G)', hatL: 'Previous target (left arrow)', hatR: 'Next target (right arrow)', '': '' };
+  sk.addEventListener('pointermove', e => { K.hover = stickHit(stickLocal(e)); sk.style.cursor = K.hover ? 'pointer' : 'default'; sk.title = STICK_TIPS[K.hover]; });
+  sk.addEventListener('pointerleave', () => { K.hover = ''; });
+  sk.addEventListener('pointerdown', e => {
+    const h = stickHit(stickLocal(e)); if (!h) return; e.preventDefault();
+    if (h === 'fire') fireLocked(); else if (h === 'go') go(); else cycle(h === 'hatL' ? -1 : 1);
+  });
+
+  // ---------- loop ----------
+  let last = performance.now();
+  function frame(t) {
+    const dt = Math.min(64, t - last); last = t;
+    pump(t, dt);
+    if (S.phase === 'ff') {
+      const p = Math.min(1, (t - S.ffStart) / FF_MS), e = p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      S.day = HORIZON * e; if (p >= 1) { S.day = HORIZON; finish(); }
+    }
+    ctx.imageSmoothingEnabled = false;
+    drawFrame(); drawScope(); drawRadar(t); drawComm(t); drawWindshield(t, dt); drawDash(t); drawStick(t, dt);
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- input ----------
+  const toCanvas = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };
+  cv.addEventListener('pointermove', e => { S.mouse = toCanvas(e); });
+  cv.addEventListener('pointerdown', e => {
+    S.mouse = toCanvas(e); if (S.phase !== 'plan') return;
+    let best = -1, bd = 1e9;
+    S.objs.forEach((o, i) => { if (o.state !== 'alive') return; const d = Math.hypot(o.px - S.mouse.x, o.py - S.mouse.y); if (d < o.pr + 8 && d < bd) { bd = d; best = i; } });
+    if (best >= 0) lock(best);
+  });
+  window.addEventListener('keydown', e => {
+    if (e.target.tagName === 'SELECT' || e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === 'arrowright') { cycle(1); e.preventDefault(); } else if (k === 'arrowleft') { cycle(-1); e.preventDefault(); }
+    else if (k === 'f') fireLocked(); else if (k === 'g') go();
+  });
+  $('bFire').onclick = fireLocked; $('bGo').onclick = go; $('bRetry').onclick = retry; $('bNext').onclick = nextCase; $('bNew').onclick = newRandom;
+  $('tCases').onclick = () => { if (S.mode !== 'cases' && S.phase !== 'ff') setMode('cases'); };
+  $('tCreative').onclick = () => { if (S.mode !== 'creative' && S.phase !== 'ff') setMode('creative'); };
+  $('dash').addEventListener('click', e => {
+    const b = e.target.closest('button[data-act]'), tr = e.target.closest('tr[data-i]');
+    if (b) { const i = +b.dataset.i; if (b.dataset.act === 'shoot') enqueue(i); else toggleIgnore(i); }
+    else if (tr) lock(+tr.dataset.i);
+  });
+  $('side').addEventListener('click', e => { const b = e.target.closest('button[data-case]'); if (b) playCase(b.dataset.case); });
+
+  window.__SC = { S, CASES, makeMission, predictReentryProb, resolve, bestPossible, modelPlan, genMission, setMode, enqueue, go, toggleIgnore, lock };
+  if (document.fonts && document.fonts.load) document.fonts.load('8px "Press Start 2P"');
+  genMission(CASES[0]); renderSide();
+  requestAnimationFrame(frame);
+})();
+</script>
