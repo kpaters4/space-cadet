@@ -27,9 +27,13 @@ export default function Home() {
               doing make that prediction better?
             </p>
             <p>
-              Thousands of dead fragments and spent rocket stages circle the Earth. Drag slowly pulls them down,
-              and solar activity changes how much drag there is. We trained models on years of tracking data to
-              predict which pieces will reenter within 365 days.
+              Tens of thousands of dead fragments and spent rocket stages circle the Earth. Drag slowly pulls them
+              down, and solar activity changes how much drag there is. We trained models on years of tracking data
+              to predict which pieces will reenter within 365 days.
+            </p>
+            <p className="text-xs opacity-80">
+              Source: ESA DISCOSweb space environment statistics (sdup.esoc.esa.int/discosweb/statistics), updated
+              17 November 2026.
             </p>
             <div className="flex flex-wrap gap-3">
               <Button asChild size="lg">
