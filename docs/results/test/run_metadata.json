@@ -1,0 +1,150 @@
+{
+  "generated_at": "2026-12-02T12:41:50+00:00",
+  "dry_run_on_valid": false,
+  "scored_split": "test",
+  "panel_path": "..\\panel.csv",
+  "panel_sha256": "94109f7d5d479706591c345feb356c3719994e51c7d742ec4d81d28c68cf5d97",
+  "feature_groups_path": "C:\\Users\\hayde\\DTSC_3600\\final_project\\space-cadet\\data\\processed\\feature_groups.json",
+  "frozen_model": {
+    "model": "hist_gb",
+    "feature_set": "with_sun_trailing",
+    "fit": "train split only (2015-2020)"
+  },
+  "seed": 20261019,
+  "bootstrap": 1000,
+  "bootstrap_unit": "objects (norad_cat_id), same resamples for every model",
+  "horizon_days": 365.0,
+  "fixed_far": 0.1,
+  "min_group_rows": 30,
+  "split_counts": {
+    "train_rows": 122859,
+    "valid_rows": 4954,
+    "train_objects": 3202,
+    "valid_objects": 612,
+    "test_rows_skipped_unread": 6921,
+    "test_objects_skipped_unread": 508,
+    "scored_rows": 6921,
+    "scored_objects": 508
+  },
+  "gate": {
+    "tolerance": 0.0001,
+    "passed": true,
+    "rows": [
+      {
+        "model": "hist_gb",
+        "feature_set": "with_sun_trailing",
+        "metric": "pr_auc",
+        "reproduced": 0.9580014237530728,
+        "d3": 0.9580014237530728,
+        "abs_diff": 0.0,
+        "pass": true
+      },
+      {
+        "model": "hist_gb",
+        "feature_set": "with_sun_trailing",
+        "metric": "brier",
+        "reproduced": 0.08838328643286071,
+        "d3": 0.0883832864328607,
+        "abs_diff": 1.3877787807814457e-17,
+        "pass": true
+      },
+      {
+        "model": "hist_gb",
+        "feature_set": "with_sun_trailing",
+        "metric": "roc_auc",
+        "reproduced": 0.9781003761436979,
+        "d3": 0.978100376143698,
+        "abs_diff": 1.1102230246251565e-16,
+        "pass": true
+      },
+      {
+        "model": "hist_gb",
+        "feature_set": "baseline_no_sun",
+        "metric": "pr_auc",
+        "reproduced": 0.9562050964715814,
+        "d3": 0.9562050964715814,
+        "abs_diff": 0.0,
+        "pass": true
+      },
+      {
+        "model": "hist_gb",
+        "feature_set": "baseline_no_sun",
+        "metric": "brier",
+        "reproduced": 0.07705500383919081,
+        "d3": 0.0770550038391908,
+        "abs_diff": 1.3877787807814457e-17,
+        "pass": true
+      },
+      {
+        "model": "hist_gb",
+        "feature_set": "baseline_no_sun",
+        "metric": "roc_auc",
+        "reproduced": 0.9774947589322707,
+        "d3": 0.9774947589322708,
+        "abs_diff": 1.1102230246251565e-16,
+        "pass": true
+      },
+      {
+        "model": "physics_decay",
+        "feature_set": "-",
+        "metric": "pr_auc",
+        "reproduced": 0.5212087281654234,
+        "d3": 0.5212087281654234,
+        "abs_diff": 0.0,
+        "pass": true
+      },
+      {
+        "model": "physics_decay",
+        "feature_set": "-",
+        "metric": "brier",
+        "reproduced": 0.23469300800153023,
+        "d3": 0.2346930080015302,
+        "abs_diff": 2.7755575615628914e-17,
+        "pass": true
+      },
+      {
+        "model": "physics_decay",
+        "feature_set": "-",
+        "metric": "roc_auc",
+        "reproduced": 0.6479246771613097,
+        "d3": 0.6479246771613097,
+        "abs_diff": 0.0,
+        "pass": true
+      },
+      {
+        "model": "base_rate",
+        "feature_set": "-",
+        "metric": "pr_auc",
+        "reproduced": 0.29895034315704483,
+        "d3": 0.2989503431570448,
+        "abs_diff": 5.551115123125783e-17,
+        "pass": true
+      },
+      {
+        "model": "base_rate",
+        "feature_set": "-",
+        "metric": "brier",
+        "reproduced": 0.27061042256101747,
+        "d3": 0.2706104225610174,
+        "abs_diff": 5.551115123125783e-17,
+        "pass": true
+      },
+      {
+        "model": "base_rate",
+        "feature_set": "-",
+        "metric": "roc_auc",
+        "reproduced": 0.5,
+        "d3": 0.5,
+        "abs_diff": 0.0,
+        "pass": true
+      }
+    ]
+  },
+  "feature_set_notes": [],
+  "versions": {
+    "python": "3.12.14",
+    "scikit-learn": "1.9.1",
+    "pandas": "3.0.6",
+    "numpy": "2.5.4"
+  }
+}
