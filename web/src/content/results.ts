@@ -9,6 +9,16 @@
 //
 // Target: reenters_within_horizon (reenters within 365 days of the snapshot).
 
+/** The modelling panel and its splits (counts only).
+ *  Source: D3 report, Reentry_Prediction_Model_Evaluation.pdf, "1. Data and Method" table; the same counts
+ *  are in results_valid.csv (n_train_rows/objects, n_valid_rows/objects). Positive rates: PLAN.md "Known gaps" 4. */
+export const PANEL = { rows: 134734, objects: 4322 };
+export const SPLITS = [
+  { name: "Train", years: "2015–2020", rows: 122859, objects: 3202, positiveRate: 0.052 },
+  { name: "Validation", years: "2022", rows: 4954, objects: 612, positiveRate: 0.299 },
+  { name: "Test", years: "2024 onward", rows: 6921, objects: 508, positiveRate: 0.209 },
+] as const;
+
 export type Row = {
   model: string;
   kind: "model" | "baseline";
@@ -45,6 +55,30 @@ export const SUN = {
   validLogistic: -0.001196, // RESULTS.md "Does space weather help?": logistic delta_pr_auc
   cvBoosting: 0.01914, // CV: hist_gb
   cvLogistic: -0.01318, // CV: logistic
+};
+
+/** D6 final test results (2024 onward), confirmed by the team as the final-report numbers on 2026-12-02.
+ *  T  = docs/results/test/test_results.csv (generated once by src/Models/evaluate_test.py; choices frozen
+ *       beforehand in docs/results/test/FROZEN_CHOICES.md). Fit on train 2015-2020 only. Test years were
+ *       viewed once during development.
+ *  TS = docs/results/test/test_space_weather.csv (with minus without space weather, paired object bootstrap). */
+export const FINAL_TEST = {
+  rows: 6921, // T: n_rows
+  objects: 508, // T: n_objects
+  positiveRate: 0.209363, // T: positive_rate
+  source: "docs/results/test/RESULTS.md",
+  table: [
+    // T: hist_gb, with_sun_trailing (the frozen D3-selected model)
+    { model: "Gradient boosting, with space weather", kind: "model", prAuc: 0.937806, prAucCi: [0.92107, 0.952052], brier: 0.046344, rocAuc: 0.975987, recallAtFar10: 0.980676 },
+    // T: hist_gb, baseline_no_sun
+    { model: "Gradient boosting, no space weather", kind: "model", prAuc: 0.928442, prAucCi: [0.909836, 0.944722], brier: 0.047573, rocAuc: 0.972825, recallAtFar10: 0.984817 },
+    // T: physics_decay
+    { model: "Physics baseline (perigee descent)", kind: "baseline", prAuc: 0.557515, prAucCi: [0.501345, 0.611561], brier: 0.154665, rocAuc: 0.765164, recallAtFar10: 0.570738 },
+    // T: base_rate. It flags every object, so recall is 1.
+    { model: "Training-rate baseline", kind: "baseline", prAuc: 0.209363, prAucCi: [0.183003, 0.242179], brier: 0.190323, rocAuc: 0.5, recallAtFar10: 1 },
+  ] satisfies Row[],
+  /** TS: metric pr_auc, with_space_weather_minus_without and its 95% interval (interval_excludes_0 = True). */
+  sunPrAuc: { delta: 0.009364, lo: 0.004355, hi: 0.014732 },
 };
 
 /** The model the live API serves (D4). Validation 2022, but on the 9 API fields and a different fit. */

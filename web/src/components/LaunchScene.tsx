@@ -26,6 +26,8 @@ export default function LaunchScene() {
     const fill = root.querySelector<HTMLElement>("[data-fill]")!;
     const ticks = [...root.querySelectorAll<HTMLElement>("[data-tick]")];
 
+    // Lite mode (?lite=1): no 3D scene, only the plain sky, for slow presentation laptops.
+    const lite = new URLSearchParams(window.location.search).get("lite") === "1";
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let reduced = motion.matches;
     let scene: Scene | null = null;
@@ -50,9 +52,10 @@ export default function LaunchScene() {
         const el = document.getElementById(c.id);
         return el ? el.getBoundingClientRect().top + window.scrollY : 0;
       });
-      const predict = document.getElementById("predict");
+      const firstInSpace = CHAPTERS.find((c) => "climbEnds" in c && c.climbEnds);
+      const spaceStart = firstInSpace ? document.getElementById(firstInSpace.id) : null;
       const play = document.getElementById("play");
-      climbEnd = Math.max(1, (predict ? predict.getBoundingClientRect().top + window.scrollY : vh) - vh * 0.35);
+      climbEnd = Math.max(1, (spaceStart ? spaceStart.getBoundingClientRect().top + window.scrollY : vh) - vh * 0.35);
       const playEl = play ? play.getBoundingClientRect() : null;
       spaceEnd = Math.max(climbEnd + 1, playEl ? playEl.top + window.scrollY + playEl.height / 2 - vh / 2 : maxScroll);
       scene?.resize(window.innerWidth, vh);
@@ -93,8 +96,8 @@ export default function LaunchScene() {
       speed = speed * 0.85 + (cur - last) * 0.15;
       last = cur;
       draw(cur, now);
-      // keep running for the idle motion (engine flicker, drifting debris) unless reduced
-      if (!reduced || cur !== target) raf = requestAnimationFrame(frame);
+      // keep running for the idle motion (engine flicker, drifting debris) unless reduced or there is no scene
+      if ((scene && !reduced) || cur !== target) raf = requestAnimationFrame(frame);
     };
     const kick = () => {
       if (!raf && !disposed && !gameOnScreen && !document.hidden) raf = requestAnimationFrame(frame);
@@ -143,6 +146,54 @@ export default function LaunchScene() {
       kick();
     };
     const onVisibility = () => kick();
+
+    // Presenter keys: next / previous section, like slides. A section taller than the screen is paged
+    // through first, so nothing is skipped. Keys typed into the form, its menus and sliders, or the
+    // game (an iframe, which keeps its own key events) are left alone.
+    const sectionEls = () => CHAPTERS.map((c) => document.getElementById(c.id)).filter((e): e is HTMLElement => !!e);
+    const go = (y: number) => window.scrollTo({ top: Math.max(0, y), behavior: reduced ? "auto" : "smooth" });
+    const step = (dir: 1 | -1) => {
+      const els = sectionEls();
+      const y = window.scrollY, h = window.innerHeight, edge = 8;
+      const tops = els.map((e) => e.getBoundingClientRect().top + y);
+      let cur = 0;
+      while (cur < tops.length - 1 && tops[cur + 1] <= y + edge) cur++;
+      if (dir === 1) {
+        const bottom = tops[cur] + els[cur].offsetHeight;
+        if (bottom > y + h + edge && (cur === tops.length - 1 || bottom - (y + h) > h * 0.25)) go(y + h * 0.85);
+        else if (cur < tops.length - 1) go(tops[cur + 1]);
+      } else {
+        if (y > tops[cur] + edge) go(Math.max(tops[cur], y - h * 0.85));
+        else if (cur > 0) go(tops[cur - 1]);
+      }
+    };
+    const typingTarget = (t: EventTarget | null) => {
+      if (!(t instanceof HTMLElement)) return false;
+      if (t.isContentEditable) return true;
+      return !!t.closest("input, textarea, select, [role=combobox], [role=listbox], [role=option], [role=slider], [role=tab], [role=menu], [role=menuitem]");
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || typingTarget(e.target)) return;
+      const onControl = e.target instanceof HTMLElement && !!e.target.closest("button, a, summary");
+      let dir: 1 | -1 | 0 = 0;
+      if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === "PageDown") dir = 1;
+      else if (e.key === "ArrowLeft" || e.key === "ArrowUp" || e.key === "PageUp") dir = -1;
+      else if (e.key === " " && !onControl) dir = e.shiftKey ? -1 : 1;
+      else if (e.key === "Home" || e.key === "End") {
+        const els = sectionEls();
+        const el = e.key === "Home" ? els[0] : els[els.length - 1];
+        if (el) {
+          e.preventDefault();
+          go(el.getBoundingClientRect().top + window.scrollY);
+        }
+        return;
+      }
+      if (!dir) return;
+      e.preventDefault();
+      step(dir);
+    };
+    window.addEventListener("keydown", onKey);
+
     const resizeWatch = new ResizeObserver(onResize);
     resizeWatch.observe(document.body);
 
@@ -154,7 +205,8 @@ export default function LaunchScene() {
     document.addEventListener("visibilitychange", onVisibility);
 
     // Load three.js and the models after first paint; fall back to a CSS sky without WebGL.
-    import("@/three/scene")
+    if (lite) root.classList.add("scene-fallback", "scene-lite");
+    else import("@/three/scene")
       .then(({ createLaunchScene }) => {
         if (disposed) return;
         try {
@@ -180,6 +232,7 @@ export default function LaunchScene() {
       window.removeEventListener("resize", onResize);
       motion.removeEventListener("change", onMotion);
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("keydown", onKey);
       scene?.dispose();
     };
   }, []);

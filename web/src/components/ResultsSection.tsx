@@ -4,7 +4,7 @@ import { SERVED, SUN, VALIDATION, type Row } from "@/content/results";
 const f = (v: number, d = 3) => v.toFixed(d);
 const signed = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(3)}`;
 
-function MetricsTable({ rows, caption }: { rows: Row[]; caption: string }) {
+export function MetricsTable({ rows, caption }: { rows: Row[]; caption: string }) {
   return (
     <div className="overflow-x-auto">
       <Table className="min-w-[36rem]">
@@ -41,31 +41,47 @@ const best = VALIDATION.table[0];
 const physics = VALIDATION.table.find((r) => r.model.startsWith("Physics"))!;
 const rate = VALIDATION.table.find((r) => r.model.startsWith("Training-rate"))!;
 
-export default function ResultsSection() {
+/** D3: three headline numbers, the full table behind a toggle, and the space-weather check. */
+export default function ModelResults() {
+  const big = [
+    { value: best.prAuc, label: "Gradient boosting", note: "with space weather" },
+    { value: physics.prAuc, label: "Physics baseline", note: "perigee descent rule" },
+    { value: rate.prAuc, label: "Base rate", note: "guess the training rate" },
+  ];
   return (
     <div className="space-y-6">
       <div className="panel space-y-4">
-        <h3 className="text-xl font-semibold text-amber">Both models beat both baselines by a wide margin</h3>
+        <p className="text-sm">Validation PR-AUC (2022, higher is better)</p>
+        <div className="big-numbers">
+          {big.map((b, i) => (
+            <div key={b.label} className={i === 0 ? "big-number big-number-lead" : "big-number"}>
+              <span className="big-number-value">{f(b.value)}</span>
+              <span className="big-number-label">{b.label}</span>
+              <span className="big-number-note">{b.note}</span>
+            </div>
+          ))}
+        </div>
         <p>
-          On validation data, gradient boosting ranks objects far better than the physics baseline (PR-AUC{" "}
-          {f(best.prAuc)} vs {f(physics.prAuc)}) or simply guessing the training rate ({f(rate.prAuc)}). PR-AUC is
-          the main metric because only a minority of snapshots reenter within a year.
+          PR-AUC is the main metric because only a minority of snapshots reenter within a year: it rewards putting
+          the objects that will reenter at the top of the list.
         </p>
-        <MetricsTable rows={VALIDATION.table}
-          caption={`Validation (2022): ${VALIDATION.rows.toLocaleString()} snapshots of ${VALIDATION.objects} objects, ${(VALIDATION.positiveRate * 100).toFixed(1)}% reentered within a year. Models trained on 2015–2020 only. PR-AUC brackets are 95% intervals from resampling objects. The training-rate baseline flags every object, so its recall is 1 with 100% false alarms. Source: docs/results/junk_only_run/results_valid.csv.`} />
+        <details className="metrics-toggle">
+          <summary>Show all metrics</summary>
+          <MetricsTable rows={VALIDATION.table}
+            caption={`Validation (2022): ${VALIDATION.rows.toLocaleString()} snapshots of ${VALIDATION.objects} objects, ${(VALIDATION.positiveRate * 100).toFixed(1)}% reentered within a year. Models trained on 2015–2020 only. PR-AUC brackets are 95% intervals from resampling objects. The base rate flags every object, so its recall is 1 with 100% false alarms. Source: docs/results/junk_only_run/results_valid.csv.`} />
+        </details>
       </div>
 
       <div className="panel space-y-3">
-        <h3 className="text-xl font-semibold text-amber">Does knowing the Sun help? No clear effect yet</h3>
-        <p>We fitted each model with and without 32 solar and geomagnetic features and compared them on the same objects.</p>
+        <h3 className="text-xl font-semibold text-amber">On validation (2022): no clear effect yet</h3>
         <ul className="list-disc space-y-1 pl-5">
-          <li>On validation: PR-AUC {signed(SUN.validBoosting)} for gradient boosting and {signed(SUN.validLogistic)} for logistic regression with the Sun, both well inside the 95% intervals above.</li>
-          <li>Time-ordered cross-validation within training (five folds): mean PR-AUC {signed(SUN.cvBoosting)} for gradient boosting, {signed(SUN.cvLogistic)} for logistic regression.</li>
+          <li>Each model was fitted with and without 32 space-weather features, on the same objects.</li>
+          <li>On validation: PR-AUC {signed(SUN.validBoosting)} for gradient boosting and {signed(SUN.validLogistic)} for logistic regression, both well inside the 95% intervals.</li>
+          <li>Time-ordered cross-validation inside training (five folds): {signed(SUN.cvBoosting)} for gradient boosting, {signed(SUN.cvLogistic)} for logistic regression.</li>
         </ul>
         <p>
-          Every validation snapshot falls in a period of high solar activity, so that split cannot tell &ldquo;the Sun
-          does not matter&rdquo; apart from &ldquo;this year never tested it&rdquo;. The cross-validation spans a real
-          range of solar activity, which is why it is the main Sun test.
+          Every 2022 snapshot falls in a period of high solar activity, so validation alone cannot test space weather.
+          The cross-validation spans a real range of solar activity, so it is the main check.
         </p>
         <p className="text-xs opacity-80">
           Sources: docs/results/junk_only_run/RESULTS.md (validation) and CV_SUN_CHECK.md (cross-validation).
@@ -75,16 +91,16 @@ export default function ResultsSection() {
   );
 }
 
-/** The D4 model behind the live API, shown next to the Predict form. */
+/** D4: the model behind the live API. */
 export function ServedModelCard() {
   return (
     <div className="panel space-y-3">
-      <h3 className="text-lg font-semibold text-amber">The model behind this form (deployed API)</h3>
+      <h3 className="text-lg font-semibold text-amber">The model the API serves</h3>
       <MetricsTable rows={SERVED.table}
         caption={`Validation (2022): ${SERVED.rows.toLocaleString()} snapshots of ${SERVED.objects} objects. Source: docs/results/d4/serving_model_comparison.csv.`} />
       <p className="text-sm">
-        These numbers differ from the D3 results below because the API model uses fewer inputs (only the fields in
-        this form) and a different fit.
+        These numbers differ from the D3 results above because the API model uses fewer inputs (only the fields in
+        the form) and a different fit.
       </p>
     </div>
   );
