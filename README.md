@@ -14,16 +14,6 @@ Idea: A short arcade-style game where you're a cadet with limited space shots an
 
 The website's "Ask the model" section calls the live API. The embedded game uses its own built-in predictions. Website code is in `web/`, and the Postman tests are in `postman/`.
 
-## Live project
-
-| | Link |
-|---|---|
-| Website | https://space-cadet-zeta.vercel.app |
-| Reentry API (Modal) | https://hmorris19--space-cadet-api-fastapi-app.us-east.modal.run |
-| API docs | https://hmorris19--space-cadet-api-fastapi-app.us-east.modal.run/docs |
-
-The website's "Ask the model" section calls the live API. The embedded game uses its own built-in predictions. Website code is in `web/`, and the Postman tests are in `postman/`.
-
 ## Datasets
 
 | Source | What it gives us | Access |
